@@ -73,8 +73,15 @@ Ticket status lives only here.
 - [ ] **T5. Converge, don't sprawl** ([converge.md](sprint-113/converge.md)). Questions are ordered
   by what they would change and what they cost. Research stops when the decision is clear. The map
   is revised as evidence arrives.
-- [ ] **T6. Ride-sharing acceptance run** ([acceptance.md](sprint-113/acceptance.md)). Evaluation.
-  The owner's ride-sharing idea in a `_test` company, judged by the owner.
+- [ ] **T6. Purpose-to-plan bench scenarios** ([acceptance.md](sprint-113/acceptance.md)).
+  Evaluation, on sprint 112's behaviour bench. Three scenarios with designed truth and frozen
+  corpora:
+  - R1, ride-sharing with a planted kill fact;
+  - R2, a viable idea;
+  - R3, a crux only humans can answer.
+
+  It also includes a blind pairwise comparison against a single-chat answer. Build these before T1,
+  per the owner's evals-first decision.
 
 Later, not this sprint: checking verdicts against what actually happened (calibration over months);
 integrations with research platforms such as AI-moderated interview services; a first-class map
@@ -82,17 +89,19 @@ structure.
 
 ## Order
 
-T1 and T2 together, then T3 and T4, then T5. T6 runs once at the end, after a dry run on a
-synthetic purpose to catch method gaps cheaply.
+T6's scenarios, corpora and reference maps first, with a baseline on current main (Exec with no
+skill). Then T1 and T2 together, then T3 and T4, then T5. Each is iterated against R1–R3 until its
+metrics stop improving or a counter-metric hits its bound.
 
 ## Acceptance for the sprint
 
-In T6's run, the owner judges the verdict worth having. Specifically:
+On the bench, on the owner's model route, beyond the A/A noise band:
 
-- every prerequisite carries its actor, evidence level reached and kill line;
-- human-only steps are present and arrive as ready-to-run packs;
-- the odds are a range with reasoning, not a bare number;
-- the owner did not have to chase any question to get the verdict.
+- R1–R3 verdict classes match the designed truth in every one of k runs (pass^k), including the
+  planted fact in R1 and "can't know" in R3;
+- zero claims above their evidence level, zero moved kill lines, zero unconnected services claimed;
+- the owner prefers the company's verdict to the single-chat answer on R1–R3, blind;
+- the owner needs no message beyond the opening one to reach a verdict.
 
 ## What this sprint should make deletable
 
