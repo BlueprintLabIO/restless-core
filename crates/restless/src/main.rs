@@ -2437,6 +2437,23 @@ enum CompanyCommand {
     },
     /// List configured companies.
     List,
+    /// Write one company to an archive (mode 0600) that `company import` adds to another
+    /// install: settings, its database, its Authority rows, its computer's files, kept files and
+    /// tool data. Secret values never travel; their names are listed. Other companies keep
+    /// running; this one's computer is stopped while its files are copied.
+    Export {
+        company: String,
+        /// Archive to create. An existing file is never replaced.
+        file: PathBuf,
+    },
+    /// Add a company from `company export` to this install, beside its other companies.
+    /// Refuses when the name is taken here. Prints what to connect again.
+    Import {
+        file: PathBuf,
+        /// Import under this name instead of the archived one.
+        #[arg(long = "as", value_name = "NAME")]
+        rename: Option<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -2997,6 +3014,21 @@ fn main() -> Result<()> {
             watch(&request.to_string())
         }
         Command::Skill { company, command } => skill::run(company, command),
+        Command::Company {
+            command: CompanyCommand::Export { company, file },
+        } => {
+            let report = appliance::backup::company_move::export(&company, file)?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+            Ok(())
+        }
+        Command::Company {
+            command: CompanyCommand::Import { file, rename },
+        } => {
+            let report = appliance::backup::company_move::import(file, rename)?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+            appliance::backup::company_move::print_setup(&report);
+            Ok(())
+        }
         Command::Chat {
             company: name,
             actor,
@@ -3501,6 +3533,9 @@ fn request_json(command: Command) -> Result<serde_json::Value> {
                 "cmd": "company-unset", "company": company, "state": key,
             }),
             CompanyCommand::List => serde_json::json!({ "cmd": "company-list" }),
+            CompanyCommand::Export { .. } | CompanyCommand::Import { .. } => {
+                unreachable!("handled above")
+            }
         },
         Command::Credential { command } => match command {
             CredentialCommand::Set {
