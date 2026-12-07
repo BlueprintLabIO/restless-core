@@ -202,3 +202,77 @@ Before each step: look for prior art and check the idea against this company's o
 research-first rule. Open questions for the owner: whether every outcome-only request needs a plan
 card or only larger ones; whether owner hours are learned or set; how much extra spend an
 independent checker may cost.
+
+## What the local tests showed (20 to 21 November)
+
+Tested offline on the owner's own history before anything went into the harness:
+
+- **Replay of 94 real owner messages.** 44 were at least partly avoidable. Main gaps: "done" that was
+  not checked, not telling the owner, handing the owner work. Fixed phrase rules caught about 2 of 9
+  corrections, so labels now come from Exec's judgement in context (PR 764). A judge given a one-page
+  owner profile agreed with hand labels far better (kappa 0.70) than one without (0.45 to 0.56).
+- **Predicting the owner's next message from the agent's words.** It spotted about half the turns
+  that drew a follow-up, but got the content right only 3 times in 44. What the owner complains about
+  comes from looking at the result, not from the agent's text.
+- **Eight seeded tasks rebuilt from real misses.** A self-check before reporting changed nothing
+  (7 of 8 needed a follow-up either way). A separate reviewer that read only the owner's standards,
+  the ask, the result and the draft cut follow-ups to 2 of 8, at about 3 times the tokens. Caveat:
+  the reviewer and the judge shared one model and one profile (LLM_CURE frame 4), so the owner's own
+  labels must confirm it.
+
+## Getting to 10 out of 10
+
+Each area has a bar that can be measured, per LLM_CURE ("citations, not justifications").
+
+| Area | 10 out of 10 means |
+|---|---|
+| Judgement, not rules | No function turns content into a decision except a model call; the judgement helper is easier than a keyword rule; a standing review flags `contains()`, keyword lists and thresholds over text. |
+| Proof, not claims | Every "done" carries something observed; fixed bugs re-check themselves later; owner send-backs trend to near zero. |
+| Independent checks | Every judged check buys independence: a different model, withheld reasoning, or an adversarial brief. Each check's disagreement rate is tracked; a check that never disagrees is retired. |
+| Purge | After each run, code paths no company used are deleted; a fresh-context "half the machinery" pass runs regularly. |
+| Unknown stays unknown | Every "could not tell" is a type, never a silent zero or pass. |
+| Self-evolution from owner signal | Every repair has a before and after number; a repeated gap must stop repeating; a repair that does not help is undone. |
+| Proactiveness | See D8. |
+| Asking well | See D9. |
+
+### D8. Proactive: what the owner will need, and what they do not know to ask
+
+Personal agents such as Meta's Muse (September 2026) keep goals and memory, work in the background and
+come back when conditions change; Instinct works inside the apps the owner already uses. The lesson
+for Restless: watch the world, act where the work already lives, and keep every proactive act visible
+and undoable. Reported overreach (an agent reading private messages unasked) shows the limit matters as
+much as the feature.
+
+- **Anticipation.** Each company holds standing goals and watches real signals (its metrics, inbox,
+  calendar, deadlines, deploys, spend, customers). When one moves, it takes the next step and tells
+  the owner afterwards. The owner model is learned from Exec's message judgements and tested against
+  what the owner actually sends back, never against the same model's opinion. Measure: share of owner
+  asks that were already done or drafted when asked.
+- **Unknown unknowns.** A scout role asks what would surprise the owner in a week: risks (expiring keys
+  and certificates, cost spikes, a customer going quiet, a vulnerable dependency, a competitor's move)
+  and openings. It compares what the world shows with what the owner seems to believe (their messages,
+  the charter). It keeps to an attention budget of about one item a day, each with what changed, why
+  it matters and the step already taken. Measure: items the owner acts on or keeps, and false alarms.
+- **Limits.** Proactive acts stay inside granted permissions, with a visible log and Undo. A new source
+  of the owner's data is read only after asking once.
+
+### D9. Ask once, and well
+
+One decision queue for the owner: questions are batched, each carries a default and a deadline, and
+each arrives at a moment the owner is likely present (learned owner hours, D4). Reversible items go
+ahead on their default when the deadline passes; irreversible ones never do. A step only the owner can
+take (an unlock, a login) is asked for with the exact action and the time it will be needed, not
+re-armed silently until the owner notices.
+
+### Order of work after the local tests
+
+1. The handover review from D2 with independence built in (the only mechanism with evidence so far).
+2. Asking well (D9).
+3. Anticipation from real signals (D8).
+4. The scout (D8).
+5. A benchmark against other harnesses: the same real tasks through Claude Code, Codex and Restless,
+   counting owner interventions per landed outcome and useful surprises surfaced.
+
+Each step goes offline replay, then local seeded tasks, then a real model on one of the owner's
+companies, then the product. Two inputs no design can replace: runs with a real model, and the owner's
+own labels (a 20-message spot-check, then a 5-item weekly check).
