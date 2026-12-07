@@ -28,6 +28,11 @@
 use super::*;
 use std::os::unix::fs::OpenOptionsExt;
 
+/// One company out of an install and into another (`restless company export|import`). It shares
+/// this module's database and volume plumbing.
+#[path = "company_move.rs"]
+pub mod company_move;
+
 const FORMAT: &str = "restless.appliance-backup.v1";
 const MANIFEST: &str = "restless-backup.json";
 const STATE: &str = "state.tar";
@@ -733,8 +738,41 @@ fn on_path(program: &str) -> bool {
         .is_some_and(|paths| std::env::split_paths(&paths).any(|dir| dir.join(program).is_file()))
 }
 
-/// A libpq client for `url`, and whether it runs inside the bundled database's container (files
-/// then travel over stdin and stdout rather than by path).
+/// The database container whose own client tools to use when this host has none: the one
+/// `RESTLESS_POSTGRES_CONTAINER` names, the bundled one, or a Cloud plane's `database` service
+/// (whose account-plane image carries no PostgreSQL client).
+fn database_container() -> Option<String> {
+    if let Some(name) = std::env::var("RESTLESS_POSTGRES_CONTAINER")
+        .ok()
+        .filter(|name| !name.is_empty())
+    {
+        return Some(name);
+    }
+    if docker_ok(&["container", "inspect", BUNDLED_DATABASE]).unwrap_or(false) {
+        return Some(BUNDLED_DATABASE.into());
+    }
+    let output = Command::new("docker")
+        .args([
+            "ps",
+            "-q",
+            "--filter",
+            "label=com.docker.compose.project=restless-plane",
+            "--filter",
+            "label=com.docker.compose.service=database",
+        ])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .map(str::to_string)
+}
+
+/// A libpq client for `url`, and whether it runs inside a database container (files then
+/// travel over stdin and stdout rather than by path).
 fn libpq(program: &str, url: &str) -> Result<(Command, bool)> {
     let mut parsed = url::Url::parse(url).context("parse a database URL")?;
     let password = parsed.password().map(|value| {
@@ -743,14 +781,18 @@ fn libpq(program: &str, url: &str) -> Result<(Command, bool)> {
             .into_owned()
     });
     let _ = parsed.set_password(None);
-    let bundled = !on_path(program)
-        && docker_ok(&["container", "inspect", BUNDLED_DATABASE]).unwrap_or(false);
-    let mut command = if bundled {
+    let container = if on_path(program) {
+        None
+    } else {
+        database_container()
+    };
+    let bundled = container.is_some();
+    let mut command = if let Some(container) = container {
         // Inside the container the server is on its own loopback, at the default port.
         let _ = parsed.set_host(Some("127.0.0.1"));
         let _ = parsed.set_port(Some(5432));
         let mut command = Command::new("docker");
-        command.args(["exec", "-i", "-e", "PGPASSWORD", BUNDLED_DATABASE, program]);
+        command.args(["exec", "-i", "-e", "PGPASSWORD", &container, program]);
         command
     } else {
         Command::new(program)

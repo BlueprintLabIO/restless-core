@@ -159,6 +159,72 @@ remove it once the restored installation works.
 An archive restores only into the profile that created it, because database and
 volume names depend on that profile.
 
+## Move a company between installs
+
+A backup replaces a whole install. To move one company, from Restless Cloud or
+another computer, into an install that already runs other companies:
+
+```sh
+# On the old install (on a Cloud plane, inside its account-plane container):
+restless company export acme ~/acme.tar
+# Copy acme.tar across, then on the new install:
+restless company import ~/acme.tar
+```
+
+`export` writes one archive (mode `0600`, format `restless.company-export.v1`)
+holding:
+
+- the company's settings and logo;
+- `pg_dump` of the company's own database: chats, Work, Library, lessons,
+  schedules, people and decisions;
+- the company's rows in the shared Authority database: approvals, receipts and
+  records, tool connections and their grants, legal and payment settings;
+- its spend history and usage;
+- its computer's `/company` volume, its kept files and each local tool's data;
+- a manifest listing every secret the company refers to **by name**, and every
+  connection bound to the old install.
+
+Secret values never travel: not vault contents, not database passwords, not
+sign-in tokens. Other companies keep running during an export. The company's
+own computer is stopped while its files are copied, as Company › Computer ›
+Stop would, and started again afterwards if it was running.
+
+`import` adds the company beside the install's other companies. It creates the
+company's database and login on this install's database server, restores it,
+adds its Authority rows (records take new numbers, and every reference to them
+follows), refills its volumes and writes its settings last, so a running
+service sees the company only once it is complete. A failed import removes
+what it made. It refuses when this install already has a company, database,
+volume or Authority rows under that name, or retired the name by deleting a
+company; import under another name with `--as`:
+
+```sh
+restless company import ~/acme.tar --as acme_shop
+```
+
+Then it prints what to set up again, and puts a card in the owner's Inbox for
+each key to add back to Company › Vault:
+
+- **Model connections.** A Cloud company's models came through the Cloud's
+  hosted model relay, which only works on Cloud. Each becomes your own
+  connection for that provider when you have exactly one, and otherwise is left
+  not connected for you to choose in Company › Intelligence. The Cloud's
+  included decision model is turned off.
+- **Keys.** Every secret name is listed. Add each value again; the settings
+  already point at the name.
+- **Integrations bound to the old address:** the Telegram bot, inbound
+  webhooks (email, payments), lent computers, GitHub, and people who signed in
+  through the old install's accounts. Connect each again once the old company
+  is stopped, so two installs do not answer the same bot or webhook.
+- **Accounts.** A grant of one of your accounts moves when this install has
+  the same account (same kind, provider and identity); otherwise it is
+  reported for you to grant again in Settings › Accounts.
+
+An archive from a newer Restless is refused; upgrade the destination first.
+Import an archive into one install once: `--as` is for a name another company
+already uses, not for running two copies of one company, which keep the same
+record and Documents identities.
+
 ## Run a company on another computer
 
 Settings › Computers lists where your companies run: this appliance, and any other computer you
