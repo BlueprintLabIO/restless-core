@@ -153,7 +153,9 @@ is near zero.
 
 ### D5. A night shift the owner queues
 
-Core never starts work by itself; the owner queues it. Near the end of the owner's hours Exec offers
+Superseded in part by the owner's 8 December decision (sprint 112): the company may start new
+outcomes by itself, within its budget and the Authority Plane's approvals. The queue below remains
+a way for the owner to add their own items. Near the end of the owner's hours Exec offers
 a short list ("queue these for tonight?") with a finish line for each. They run within the spend
 limit, with the same contracts and checks, and the results open the morning digest. Nothing that
 needs the owner is started overnight.

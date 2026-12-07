@@ -95,8 +95,16 @@ Compilation, unit tests or prompt review alone do not tick a box. A run does.
    or money to one direction. Steps that only prepare go ahead at once: investigating, reading data,
    reproducing, drafting options, gathering references. In T1 terms, the plan card is the owner
    answer that build steps wait on. Preparation steps are doable.
-2. **Night shift.** D5 says "Core never starts work by itself". Proposal: taking charge applies
-   only inside outcomes the owner has already asked for. It never invents a new mandate.
+2. **New outcomes. Decided by the owner, 8 December: the company may start new ones.**
+   Taking charge is not limited to outcomes the owner asked for. Exec may start a new outcome that
+   serves the mission or an open goal, without asking first. This replaces owner-interaction D5's
+   "Core never starts work by itself". The existing boundaries still hold:
+   - spend stays inside the company's budget;
+   - consequential external effects (sending, publishing, paying, signing up) still go through the
+     Authority Plane and its approvals;
+   - every new outcome gets an accountable lead (PR 738's routing rule).
+   The owner hears about a new outcome in the next "since you last wrote" summary (T4), with why it
+   was started. Owner hours (D4) only decide when to interrupt, never whether to work.
 
 ## What this sprint should make deletable
 
