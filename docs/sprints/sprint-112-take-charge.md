@@ -88,9 +88,13 @@ Compilation, unit tests or prompt review alone do not tick a box. A run does.
 
 ## Decisions for the owner
 
-1. **Plan cards.** [owner-interaction D1](../specs/owner-interaction.md#d1-every-piece-of-work-has-a-contract)
-   holds building until an outcome-only request's plan is approved. Proposal: an unapproved plan
-   holds only its build steps; research, drafting and preparation go ahead.
+1. **Plan cards. Decided by the owner, 8 December: build steps only.**
+   [Owner-interaction D1](../specs/owner-interaction.md#d1-every-piece-of-work-has-a-contract) holds
+   building until an outcome-only request's plan is approved. While a plan waits, only its steps
+   that change something wait: editing the product, publishing, sending, or committing real effort
+   or money to one direction. Steps that only prepare go ahead at once: investigating, reading data,
+   reproducing, drafting options, gathering references. In T1 terms, the plan card is the owner
+   answer that build steps wait on. Preparation steps are doable.
 2. **Night shift.** D5 says "Core never starts work by itself". Proposal: taking charge applies
    only inside outcomes the owner has already asked for. It never invents a new mandate.
 
