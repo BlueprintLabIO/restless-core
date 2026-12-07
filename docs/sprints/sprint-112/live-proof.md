@@ -1,4 +1,8 @@
-# T6. Prove it on a real model
+# T6. Final bench run
+
+The runs below are bench scenarios on T0's harness ([evals.md](evals.md)): S1 is test 1, and the
+five-day scenario covers S5 and S7–S8. Measures and cleanup follow T0. This file keeps the scenario
+detail.
 
 **Layer:** Evaluation (`docs/specs/evaluation-dogfood.md`). `_test` companies only. Never run a
 simulated capability against a live company.

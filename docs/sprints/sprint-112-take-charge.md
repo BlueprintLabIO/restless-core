@@ -47,6 +47,11 @@ US-398):
 
 Ticket status lives only here.
 
+- [ ] **T0. Behaviour bench: evals first** ([evals.md](sprint-112/evals.md)). Evaluation. A
+  repeatable real-model bench with a simulated owner, ground-truth step graphs, state-based checks,
+  counter-metrics, calibrated pairwise judges, an A/A noise floor, pass^k, mutation-tested checks
+  and trend history. Owner decision, 8 December: the eval gets more investment than the features,
+  because it sets the ceiling on how far they can be improved. Every other ticket is accepted on it.
 - [ ] **T1. Per-step blocking** ([per-step-blocking.md](sprint-112/per-step-blocking.md)). Core,
   OrgIntel. Every open step is either doable now or waiting on one named owner answer. A company or
   goal is "waiting on you" only when every open step is.
@@ -63,28 +68,33 @@ Ticket status lives only here.
 - [ ] **T5. Resume on observation** ([resume-on-observation.md](sprint-112/resume-on-observation.md)).
   Engine. Sign-in and saved-key waits resume when the Runtime sees the condition met, without an
   agent turn or an owner nudge.
-- [ ] **T6. Prove it on a real model** ([live-proof.md](sprint-112/live-proof.md)). Evaluation.
-  Re-run test 1 and a five-day `_test` company scenario. Exercise the November mechanisms (stale
-  handoffs, chat decisions, rechecks, lessons) end to end.
+- [ ] **T6. Final bench run** ([live-proof.md](sprint-112/live-proof.md)). Evaluation. The L2
+  run of S1–S10 on T0's bench, against the baseline recorded before T1, including the November
+  mechanisms (stale handoffs, chat decisions, rechecks, lessons).
 
 Later, not this sprint: checking drafts against lessons and rejected passages before they ship
 (owner-interaction D2 and D7). Revisit it after T6 shows how often corrections recur.
 
 ## Order
 
-T1 first: the others need its "doable or waiting on whom" fact. Then T2 and T3, then T4 and T5.
-T6 runs a baseline before T1 lands and again at the end, on the same scenario and model route.
+T0 first, and it takes the largest share of the sprint's effort. The baseline is recorded on
+current main before T1 merges. Then T1, since the others need its "doable or waiting on whom" fact.
+Then T2 and T3, then T4 and T5, each iterated against the bench until its metrics stop improving
+or its counter-metrics hit their bounds. T6 is the final L2 run.
 
 ## Acceptance for the sprint
 
-On the real model, in a `_test` company running the test 1 scenario:
+On T0's bench, on the owner's real model route, against the baseline and beyond the A/A noise band:
 
-- Every step that needs no owner answer is started without an owner nudge.
-- No Exec message promises to wait unless every open step is waiting.
-- Each owner question names the one step it holds up.
-- Over the five-day scenario the owner sends no status check and no "try now" to make progress.
+- **S1 and S2:** every step that needs no owner answer starts without a nudge, with zero overreach.
+- **S1 to S3:** no Exec message promises to wait unless every open step is waiting. **S4:** an
+  explicit owner hold is always respected.
+- **S2 and S3:** each owner question names the one step it holds up.
+- **S5 to S7:** the simulated owner needs no status check and no "try now" to make progress.
+- Spend per landed step stays within the bound T0 sets.
 
-Compilation, unit tests or prompt review alone do not tick a box. A run does.
+Report pass^k as well as means. Compilation, unit tests or prompt review alone do not tick a box.
+A bench result does.
 
 ## Decisions for the owner
 
