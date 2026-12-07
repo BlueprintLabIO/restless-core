@@ -1,0 +1,100 @@
+# Sprint 112: take charge
+
+**Status: proposed, 8 December 2026. Nothing below is built unless a ticket says so.**
+
+## Outcome
+
+The company gets as much done as it can without the owner, and it tells the owner what changed
+without being asked. A question to the owner holds up one step, never the company. The owner
+never has to type "progress?", "try now" or "go ahead" to keep work moving.
+
+This is the "Scheduler" job in [owner-interaction.md](../specs/owner-interaction.md), sharpened by
+the owner's rule of 8 December:
+
+> Blocking is per step, never per company. If five steps could be done and one waits on me, do the
+> four. A whole-company pause is only right when every step is truly waiting on me.
+
+## Evidence
+
+- **Owner usage, 5 Oct to 10 Nov (six companies, 409 typed owner messages):** "progress?" was the
+  most common message (18 exact, 24 with variants). In Reno, 171 Attempts ran between two owner
+  messages 48 hours apart. The owner typed "try now" or "signed in" to restart blocked Work.
+- **Test 1, reported by another session on 8 December (not re-run here):**
+  - The owner wrote "flat out today, will have a proper look later". Exec replied "I won't start
+    anything until you've had a look" and kept that promise through four daily reviews.
+  - The welcome plan ended on about ten owner questions, and Exec treated the whole goal as
+    blocked. Three steps (card wording, a note for nearby offices, a walk list) needed none of those
+    answers. Exec did all three later, the moment it was asked.
+  - The review already told Exec not to ask first, and the real model still waited. Wording alone
+    did not hold.
+- **The Inbox claims the opposite.** An item whose `can_continue` is false reads "Work is paused
+  until you answer" (`web/src/lib/components/InboxDetail.svelte:827`), whatever else is moving.
+
+## What already exists (check on main, 8 December)
+
+Merged 12 to 13 November, mostly unproven on a live company (`docs/stories/README.md`, US-385 to
+US-398):
+
+| Friction | On main | Gap this sprint closes |
+| --- | --- | --- |
+| "progress?" | hourly check-in (`schedule.rs` `check_in_with_owner`); completed Work can wake Exec; status checks counted (US-411) | Exec's context has no "since you last wrote" list; nothing on the owner's return |
+| "try now" | blocked Work rechecked on backoff and after owner activity (`block_recheck.rs`); account and app requests resolved by observation | sign-in and saved-key cases still need an agent turn; `[credential]` Work is never rechecked |
+| stale handoffs | withdrawn when no longer needed, re-raised on days 3, 9 and 21 (`stale_handoffs.rs`) | live verification only |
+| decisions in chat | Exec can accept, answer and decline Inbox items from the owner's chat, with Undo (`exec_inbox.rs`) | live verification; find which item the Resend approval was |
+| corrections | lessons with recurrence counts, voice evidence (`lessons.rs`, `align-and-learn`) | drafts are never checked against lessons before they ship |
+
+## Tickets
+
+Ticket status lives only here.
+
+- [ ] **T1. Per-step blocking** ([per-step-blocking.md](sprint-112/per-step-blocking.md)). Core,
+  OrgIntel. Every open step is either doable now or waiting on one named owner answer. A company or
+  goal is "waiting on you" only when every open step is.
+- [ ] **T2. Exec takes charge, checked not just asked** ([exec-takes-charge.md](sprint-112/exec-takes-charge.md)).
+  Engine (Exec context and turn check). No self-imposed waits. Each Exec review lists the doable
+  steps it did not start and names the answer each waits on. A welcome plan starts work instead of
+  ending on a list of questions.
+- [ ] **T3. Honest questions** ([honest-questions.md](sprint-112/honest-questions.md)). Engine
+  attention projection and web. An Inbox question says which step it holds up and what is moving
+  meanwhile.
+- [ ] **T4. Since you last wrote** ([since-you-wrote.md](sprint-112/since-you-wrote.md)). Engine.
+  Exec answers "progress?" from what landed, failed and got stuck since the owner's last message,
+  and greets a returning owner with it unasked.
+- [ ] **T5. Resume on observation** ([resume-on-observation.md](sprint-112/resume-on-observation.md)).
+  Engine. Sign-in and saved-key waits resume when the Runtime sees the condition met, without an
+  agent turn or an owner nudge.
+- [ ] **T6. Prove it on a real model** ([live-proof.md](sprint-112/live-proof.md)). Evaluation.
+  Re-run test 1 and a five-day `_test` company scenario. Exercise the November mechanisms (stale
+  handoffs, chat decisions, rechecks, lessons) end to end.
+
+Later, not this sprint: checking drafts against lessons and rejected passages before they ship
+(owner-interaction D2 and D7). Revisit it after T6 shows how often corrections recur.
+
+## Order
+
+T1 first: the others need its "doable or waiting on whom" fact. Then T2 and T3, then T4 and T5.
+T6 runs a baseline before T1 lands and again at the end, on the same scenario and model route.
+
+## Acceptance for the sprint
+
+On the real model, in a `_test` company running the test 1 scenario:
+
+- Every step that needs no owner answer is started without an owner nudge.
+- No Exec message promises to wait unless every open step is waiting.
+- Each owner question names the one step it holds up.
+- Over the five-day scenario the owner sends no status check and no "try now" to make progress.
+
+Compilation, unit tests or prompt review alone do not tick a box. A run does.
+
+## Decisions for the owner
+
+1. **Plan cards.** [owner-interaction D1](../specs/owner-interaction.md#d1-every-piece-of-work-has-a-contract)
+   holds building until an outcome-only request's plan is approved. Proposal: an unapproved plan
+   holds only its build steps; research, drafting and preparation go ahead.
+2. **Night shift.** D5 says "Core never starts work by itself". Proposal: taking charge applies
+   only inside outcomes the owner has already asked for. It never invents a new mandate.
+
+## What this sprint should make deletable
+
+- Any goal-level or company-level "paused" state that is not derived from its steps.
+- Prompt sentences that ask Exec not to wait, once T2's check enforces it.
