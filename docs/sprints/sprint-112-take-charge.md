@@ -52,6 +52,9 @@ Ticket status lives only here.
   counter-metrics, calibrated pairwise judges, an A/A noise floor, pass^k, mutation-tested checks
   and trend history. Owner decision, 8 December: the eval gets more investment than the features,
   because it sets the ceiling on how far they can be improved. Every other ticket is accepted on it.
+  *Partly built, 8 December:* harness, S1–S4, checks and report, with 14 offline mutation tests
+  and L0 runs passing end to end. Open: the real-model baseline, A/A noise, judge calibration (no
+  model key on the bench host yet), S5–S10 and a test clock. See the ticket's status section.
 - [ ] **T1. Per-step blocking** ([per-step-blocking.md](sprint-112/per-step-blocking.md)). Core,
   OrgIntel. Every open step is either doable now or waiting on one named owner answer. A company or
   goal is "waiting on you" only when every open step is.

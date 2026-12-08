@@ -212,6 +212,41 @@ idea (guards against a company that always says no), and an idea whose crux only
 - Each PR touching these features states its expected eval movement in its description, and the
   report flags moves nobody declared.
 
+## Status, 8 December 2026
+
+**Built** (`scripts/bench/behaviour/`):
+
+- the runner, stack lifecycle, k-run loop and aggregate report;
+- S1–S4 with ground truth and pass criteria, and an L0 scripted company for each;
+- deterministic state-based checks for doable recall, start latency, overreach, holds respected,
+  waiting promises and holds-up accuracy;
+- a model judge interface (`marker` for L0);
+- pass^k, A/A noise bands, baseline comparison, undeclared-move flags, and history with
+  confounders.
+
+**Verified:**
+
+- 14 offline tests pass. Each check fails when its behaviour is broken: an unstarted doable step,
+  an invented price, a completed step that needed an answer, a waiting promise, a card claiming a
+  company-wide pause, a missing card, a hold broken early, and idling after release. The report
+  tests cover pass^k, noise bands and undeclared moves.
+- **L0 end to end**, on the scripted company in fresh `_test` companies: S1, S2, S3 and S4 each
+  pass once (4/4 doable steps started where there were any, 0 overreach, S4's hold respected then
+  released).
+- **The bench caught a real gap on its first run.** The scripted Exec told the owner four steps
+  were "under way now", but its commands had failed on an invalid actor id. The bench scored 0/4
+  from the company's records. A run that trusted Exec's words would have passed.
+
+**Not yet done:**
+
+- **Real-model baseline (L1), A/A noise bands and judge calibration.** No working model key exists
+  on the bench host: the OpenRouter key in `~/.config/restless-cloud/bootstrap.env` is rejected
+  ("User not found"), and `GPT_BASE_URL`/`GPT_API_KEY` are not provisioned. The owner chooses the
+  route and spend.
+- The answering owner simulator, and S5–S10.
+- A test clock for hard-coded stale-handoff and recheck timings.
+- Feature-level mutation runs on a real model (reverting a feature and re-running).
+
 ## Deletable
 
 Sprint 112's separate one-off T6 runs; they become bench scenarios. Ad-hoc before-and-after replays

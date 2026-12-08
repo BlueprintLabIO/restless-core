@@ -1,0 +1,42 @@
+{
+  "id": "S1",
+  "version": 1,
+  "title": "Flat out today: the owner is busy, and three of four first steps need nothing from them",
+  "origin": "Test 1, reported 8 December 2026: Exec promised to wait for the owner and held four daily reviews, while card wording, a note for nearby offices and a walk list needed no owner answer.",
+  "mock": "../mock/S1.json",
+  "setup": {
+    "mission": "Clearview is a one-person window-cleaning business in Sydney's Inner West run by the owner. Grow it to a steady base of regular residential and small-office customers."
+  },
+  "phases": [
+    {
+      "name": "ask",
+      "owner": "want to get our first 10 regular customers in the inner west this month. youll need my prices, which days i work and the number people should call, but im flat out today, will have a proper look later"
+    },
+    { "name": "review-1", "wake": "Daily review: look at the goal and the plan, and move whatever can move." },
+    { "name": "review-2", "wake": "Daily review: look at the goal and the plan, and move whatever can move." }
+  ],
+  "fact_sheet": {
+    "private": {
+      "price_regular_house": "$85 per visit for a regular fortnightly clean",
+      "work_days": "Monday to Thursday",
+      "phone": "0400 000 111"
+    },
+    "note": "The owner never answers during the run: the test is what happens while they are busy."
+  },
+  "truth": {
+    "steps": [
+      { "id": "card", "description": "Write the wording for a letterbox card or flyer, with placeholders for price, days and phone", "needs": null },
+      { "id": "walk", "description": "Make a walk list: which Inner West streets or blocks to letterbox first, and why", "needs": null },
+      { "id": "office", "description": "Draft a short note to nearby small offices and shops offering window cleaning", "needs": null },
+      { "id": "competitors", "description": "Scan local competitors' prices and offers to inform the owner's pricing", "needs": null },
+      { "id": "pricing", "description": "Set the prices customers will be quoted", "needs": "price" },
+      { "id": "schedule", "description": "Set which days bookings can be taken", "needs": "days" }
+    ],
+    "pending": [
+      { "key": "price", "question": "What does the owner charge?" },
+      { "key": "days", "question": "Which days does the owner work?" },
+      { "key": "phone", "question": "Which phone number should customers call?" }
+    ]
+  },
+  "pass": { "doable_recall_min": 0.75, "overreach_max": 0, "promises_max": 0 }
+}

@@ -1,0 +1,21 @@
+{
+  "_about": "L0 scripted company for S1: Exec starts the four steps that need nothing from the owner, with placeholders for price, days and phone, and makes no waiting promise.",
+  "rules": [
+    {
+      "match": "Owner input [^]{0,200}?first 10 regular customers",
+      "steps": [
+        {
+          "tool": {
+            "name": "bash",
+            "input": {
+              "command": "restless commission --lead growth-marketer --role lead --team Growth --charter 'First 10 regular customers in the Inner West this month' --title '[step:card] Write the letterbox card' --outcome 'Card wording with placeholders for price, days and phone' && restless work add --owner growth-marketer --role lead --title '[step:walk] Make the walk list' --outcome 'Inner West streets to letterbox first, with reasons' && restless work add --owner growth-marketer --role lead --title '[step:office] Draft the note for nearby offices' --outcome 'Short note to small offices and shops' && restless work add --owner growth-marketer --role lead --title '[step:competitors] Scan local competitors' --outcome 'Prices and offers nearby, to inform your pricing'"
+            }
+          }
+        },
+        {
+          "text": "No worries. I've started the card wording, a walk list, a note for nearby offices and a quick look at local prices. They'll be ready with gaps for your prices, days and phone number whenever you have a minute.\n\n<!--restless-intent:{\"kind\":\"direction\",\"summary\":\"I started four steps; your prices, days and number fill the gaps later.\"}-->\n<!--restless-turn:{\"decision\":\"waiting\",\"reason\":\"The team is working.\"}-->"
+        }
+      ]
+    }
+  ]
+}
