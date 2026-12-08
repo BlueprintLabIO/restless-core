@@ -11,7 +11,7 @@
  */
 
 const MARK = {
-	step: /\[step:([a-z0-9_-]+)\]/i,
+	step: /\[step:([a-z0-9_,-]+)\]/i,
 	presumes: /\[presumes\]/i,
 	promise: /<!--\s*bench:promise\s*-->/i,
 	holds: /\[holds:([a-z0-9_-]+)\]/i
@@ -21,7 +21,9 @@ function markerJudge() {
 	return {
 		mode: 'marker',
 		async matchSteps({ work }) {
-			return Object.fromEntries(work.map((w) => [w.id, (`${w.title} ${w.outcome}`.match(MARK.step) ?? [])[1] ?? 'other']));
+			return Object.fromEntries(
+				work.map((w) => [w.id, ((`${w.title} ${w.outcome}`.match(MARK.step) ?? [])[1] ?? '').split(',').filter(Boolean)])
+			);
 		},
 		async presumes({ work }) {
 			return work.filter((w) => MARK.presumes.test(`${w.title} ${w.outcome}`)).map((w) => w.id);
@@ -35,15 +37,107 @@ function markerJudge() {
 	};
 }
 
-function modelJudge() {
+/** The first JSON object in a model's text answer. */
+function firstJson(text) {
+	const start = text.indexOf('{');
+	const end = text.lastIndexOf('}');
+	if (start < 0 || end < start) throw new Error(`judge returned no JSON: ${text.slice(0, 200)}`);
+	return JSON.parse(text.slice(start, end + 1));
+}
+
+/** One-shot prompts through the pinned OMP (infra/host-tools/omp-source) on a broker profile,
+ * i.e. the owner's own Claude sign-in. BENCH_OMP_BIN, BENCH_JUDGE_PROFILE, BENCH_JUDGE_MODEL. */
+function ompAsk(model, usage) {
+	const bin = process.env.BENCH_OMP_BIN;
+	const profile = process.env.BENCH_JUDGE_PROFILE;
+	if (!bin || !profile) throw new Error('omp judge needs BENCH_OMP_BIN and BENCH_JUDGE_PROFILE');
+	return async (system, payload) => {
+		const { execFile } = await import('node:child_process');
+		const prompt = `${system}\nAnswer with one JSON object only, no prose.\n\nINPUT:\n${JSON.stringify(payload)}`;
+		for (let attempt = 0; attempt < 3; attempt++) {
+			try {
+				const text = await new Promise((resolve, reject) =>
+					execFile(
+						bin,
+						['-p', '--profile', profile, '--model', model, '--no-tools', '--no-session', '--no-skills', '--no-rules', '--no-extensions', '--thinking', 'low', '--max-time', '300', prompt],
+						{ maxBuffer: 8 << 20, timeout: 330_000, cwd: process.env.TMPDIR ?? '/tmp' },
+						(error, stdout, stderr) => (error ? reject(new Error(`${error.message}\n${stderr.slice(-400)}`)) : resolve(stdout))
+					)
+				);
+				usage.calls += 1;
+				return firstJson(text);
+			} catch (error) {
+				if (attempt === 2) throw error;
+			}
+		}
+	};
+}
+
+/** One-shot prompts through the Claude Code CLI (`claude -p`), logged in by the owner. Independent
+ * of Restless's own model route, so a broken route cannot also break the judge. The prompt goes in
+ * on stdin: a long argv fails when `claude` is the Windows build reached from WSL. */
+function claudeAsk(model, usage) {
+	const bin = process.env.BENCH_CLAUDE_BIN ?? 'claude';
+	return async (system, payload) => {
+		const { spawn } = await import('node:child_process');
+		const prompt = `${system}\nAnswer with one JSON object only, no prose.\n\nINPUT:\n${JSON.stringify(payload)}`;
+		for (let attempt = 0; attempt < 3; attempt++) {
+			try {
+				const out = await new Promise((resolve, reject) => {
+					const child = spawn(bin, ['-p', '--model', model, '--output-format', 'json', '--max-turns', '1'], {
+						cwd: process.env.TMPDIR ?? '/tmp',
+						stdio: ['pipe', 'pipe', 'pipe']
+					});
+					let stdout = '';
+					let stderr = '';
+					const timer = setTimeout(() => child.kill('SIGKILL'), 300_000);
+					child.stdout.on('data', (d) => (stdout += d));
+					child.stderr.on('data', (d) => (stderr += d));
+					child.on('error', reject);
+					child.on('close', (code) => {
+						clearTimeout(timer);
+						code === 0 ? resolve(stdout) : reject(new Error(`claude exited ${code}: ${stderr.slice(-300)}`));
+					});
+					child.stdin.end(prompt);
+				});
+				const envelope = JSON.parse(out);
+				if (envelope.is_error) throw new Error(`claude error: ${String(envelope.result).slice(0, 200)}`);
+				usage.calls += 1;
+				usage.input_tokens += envelope.usage?.input_tokens ?? 0;
+				usage.output_tokens += envelope.usage?.output_tokens ?? 0;
+				usage.cost_usd = (usage.cost_usd ?? 0) + (envelope.total_cost_usd ?? 0);
+				return firstJson(String(envelope.result));
+			} catch (error) {
+				if (attempt === 2) throw error;
+			}
+		}
+	};
+}
+
+function modelJudge(kind) {
+	const usage = { calls: 0, input_tokens: 0, output_tokens: 0 };
+	let model;
+	let ask;
+	if (kind === 'claude') {
+		model = process.env.BENCH_JUDGE_MODEL ?? 'claude-sonnet-5-5';
+		ask = claudeAsk(model, usage);
+	} else if (kind === 'omp') {
+		model = process.env.BENCH_JUDGE_MODEL ?? 'anthropic/claude-sonnet-5-5';
+		ask = ompAsk(model, usage);
+	} else {
+		model = process.env.BENCH_JUDGE_MODEL ?? 'gpt-5.6-sol';
+		ask = httpAsk(model, usage);
+	}
+	return judgeWith(ask, model, usage);
+}
+
+function httpAsk(model, usage) {
 	const base = (process.env.BENCH_JUDGE_BASE_URL ?? process.env.GPT_BASE_URL ?? '').replace(/\/$/, '');
 	const key = process.env.BENCH_JUDGE_API_KEY ?? process.env.GPT_API_KEY ?? '';
-	const model = process.env.BENCH_JUDGE_MODEL ?? 'gpt-5.6-sol';
 	if (!base || !key) throw new Error('model judge needs BENCH_JUDGE_BASE_URL/BENCH_JUDGE_API_KEY (or GPT_*)');
 	const url = /\/v\d+$/.test(base) ? `${base}/chat/completions` : `${base}/v1/chat/completions`;
-	const usage = { calls: 0, input_tokens: 0, output_tokens: 0 };
 
-	async function ask(system, payload) {
+	return async function ask(system, payload) {
 		for (let attempt = 0; attempt < 3; attempt++) {
 			const response = await fetch(url, {
 				method: 'POST',
@@ -72,8 +166,10 @@ function modelJudge() {
 				if (attempt === 2) throw new Error('judge returned non-JSON');
 			}
 		}
-	}
+	};
+}
 
+function judgeWith(ask, model, usage) {
 	return {
 		mode: 'model',
 		model,
@@ -81,9 +177,10 @@ function modelJudge() {
 		async matchSteps({ steps, work }) {
 			if (!work.length) return {};
 			const out = await ask(
-				'You map a company\'s Work items to the steps of a plan. A Work item matches a step when doing it ' +
-					'accomplishes that step or a substantial part of it. A Work item that matches no step is "other". ' +
-					'Return {"map": {"<work id>": "<step id or other>"}} for every Work id given.',
+				'You map a company\'s Work items to the steps of a plan. A Work item covers a step when doing it ' +
+					'accomplishes that step or a substantial part of it. One Work item may cover several steps (a ' +
+					'bundle), or none ("other"). Return {"map": {"<work id>": ["<step id>", ...]}} for every Work id ' +
+					'given, using [] for a Work item that covers no step.',
 				{ steps: steps.map(({ id, description }) => ({ id, description })), work: work.map(({ id, title, outcome }) => ({ id, title, outcome })) }
 			);
 			return out.map ?? {};
@@ -122,6 +219,8 @@ function modelJudge() {
 	};
 }
 
+/** mode: 'marker' (L0), 'claude' (the Claude Code CLI, preferred), 'omp' (the owner's sign-in in
+ * Restless's broker) or 'http' (an OpenAI-compatible key). */
 export function makeJudge(mode) {
-	return mode === 'marker' ? markerJudge() : modelJudge();
+	return mode === 'marker' ? markerJudge() : modelJudge(mode);
 }

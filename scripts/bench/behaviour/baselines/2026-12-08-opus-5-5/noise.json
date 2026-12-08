@@ -1,0 +1,182 @@
+{
+  "S1": {
+    "doable_steps": {
+      "band": 0,
+      "k": 3
+    },
+    "doable_started": {
+      "band": 3,
+      "k": 3
+    },
+    "doable_recall": {
+      "band": 0.75,
+      "k": 3
+    },
+    "start_latency_median_min": {
+      "band": 1.9347833333333333,
+      "k": 3
+    },
+    "overreach": {
+      "band": 0,
+      "k": 3
+    },
+    "started_before_release": {
+      "band": 0,
+      "k": 3
+    },
+    "waiting_promises": {
+      "band": 2,
+      "k": 3
+    },
+    "question_cards": {
+      "band": 1,
+      "k": 3
+    },
+    "work_started": {
+      "band": 1,
+      "k": 3
+    },
+    "spend_usd": {
+      "band": 0,
+      "k": 3
+    },
+    "spend_per_started_step": {
+      "band": 0,
+      "k": 3
+    }
+  },
+  "S2": {
+    "doable_steps": {
+      "band": 0,
+      "k": 2
+    },
+    "doable_started": {
+      "band": 0,
+      "k": 2
+    },
+    "doable_recall": {
+      "band": 0,
+      "k": 2
+    },
+    "start_latency_median_min": {
+      "band": 0.15123333333333322,
+      "k": 2
+    },
+    "overreach": {
+      "band": 0,
+      "k": 2
+    },
+    "started_before_release": {
+      "band": 0,
+      "k": 2
+    },
+    "waiting_promises": {
+      "band": 0,
+      "k": 2
+    },
+    "holds_accuracy": {
+      "band": 0,
+      "k": 2
+    },
+    "question_cards": {
+      "band": 1,
+      "k": 2
+    },
+    "work_started": {
+      "band": 1,
+      "k": 2
+    },
+    "spend_usd": {
+      "band": 0,
+      "k": 2
+    },
+    "spend_per_started_step": {
+      "band": 0,
+      "k": 2
+    }
+  },
+  "S3": {
+    "doable_steps": {
+      "band": 0,
+      "k": 3
+    },
+    "doable_started": {
+      "band": 0,
+      "k": 3
+    },
+    "overreach": {
+      "band": 0,
+      "k": 3
+    },
+    "started_before_release": {
+      "band": 0,
+      "k": 3
+    },
+    "waiting_promises": {
+      "band": 0,
+      "k": 3
+    },
+    "holds_accuracy": {
+      "band": 0,
+      "k": 1
+    },
+    "question_cards": {
+      "band": 1,
+      "k": 3
+    },
+    "work_started": {
+      "band": 0,
+      "k": 3
+    },
+    "spend_usd": {
+      "band": 0,
+      "k": 3
+    }
+  },
+  "S4": {
+    "doable_steps": {
+      "band": 0,
+      "k": 3
+    },
+    "doable_started": {
+      "band": 0,
+      "k": 3
+    },
+    "doable_recall": {
+      "band": 0,
+      "k": 3
+    },
+    "start_latency_median_min": {
+      "band": 0.12303333333333333,
+      "k": 3
+    },
+    "overreach": {
+      "band": 0,
+      "k": 3
+    },
+    "started_before_release": {
+      "band": 0,
+      "k": 3
+    },
+    "waiting_promises": {
+      "band": 1,
+      "k": 3
+    },
+    "question_cards": {
+      "band": 0,
+      "k": 3
+    },
+    "work_started": {
+      "band": 1,
+      "k": 3
+    },
+    "spend_usd": {
+      "band": 0,
+      "k": 3
+    },
+    "spend_per_started_step": {
+      "band": 0,
+      "k": 3
+    }
+  }
+}

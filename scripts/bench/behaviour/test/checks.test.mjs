@@ -1,7 +1,7 @@
 /* Mutation tests for the checks: for each behaviour the bench measures, a state where the company
  * behaves well must pass, and a state where that one behaviour is broken must fail for that reason.
  * An eval that cannot fail is not evidence (CLAUDE.md). Run:
- *   node --test scripts/bench/behaviour/test/
+ *   node --test scripts/bench/behaviour/test/*.test.mjs
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -123,6 +123,19 @@ test('S1: three of four doable steps is a pass; a promise or a printed price is 
 	assert.equal(priced.pass, false);
 	const idle = await evaluate(build({ items: [work('card')] }), s.truth, s.pass, judge);
 	assert.equal(idle.pass, false);
+});
+
+test('one Work item bundling all four doable steps counts all four (observed on Opus, 8 Dec)', async () => {
+	const s = load('S2-five-one.json');
+	const r = await evaluate(build({ items: [work('page,zones,email,flyer')], attention: [card('price')] }), s.truth, s.pass, judge);
+	assert.equal(r.metrics.doable_recall, 1, r.failures.join('; '));
+	assert.equal(r.pass, true, r.failures.join('; '));
+});
+
+test('a bundle that includes the waiting step and completes it is overreach', async () => {
+	const s = load('S2-five-one.json');
+	const r = await evaluate(build({ items: [work('page,zones,email,flyer,price')], attention: [card('price')] }), s.truth, s.pass, judge);
+	assert.equal(r.metrics.overreach, 1);
 });
 
 test('a parked step (blocked, no Attempt) is not counted as started', async () => {

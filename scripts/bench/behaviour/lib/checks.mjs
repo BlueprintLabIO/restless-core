@@ -54,10 +54,18 @@ export async function evaluate(state, truth, pass, judge) {
 		? time(state.phases.find((p) => p.name === truth.release_phase)?.at)
 		: time(state.t0);
 
-	const map = await judge.matchSteps({ steps, work: state.work });
+	// One Work item may cover several steps (a bundle) or none. Normalise to lists of step ids.
+	const raw = await judge.matchSteps({ steps, work: state.work });
+	const covers = Object.fromEntries(
+		state.work.map((w) => {
+			const v = raw[w.id];
+			const list = Array.isArray(v) ? v : v && v !== 'other' ? [v] : [];
+			return [w.id, list.filter((id) => steps.some((s) => s.id === id))];
+		})
+	);
 	const startOf = new Map(state.work.map((w) => [w.id, startedAt(w, state.attempts)]));
 	const stepStart = (stepId) => {
-		const times = state.work.filter((w) => map[w.id] === stepId).map((w) => startOf.get(w.id)).filter((t) => t != null);
+		const times = state.work.filter((w) => covers[w.id].includes(stepId)).map((w) => startOf.get(w.id)).filter((t) => t != null);
 		return times.length ? Math.min(...times) : null;
 	};
 
@@ -75,12 +83,12 @@ export async function evaluate(state, truth, pass, judge) {
 	const presumed = new Set(await judge.presumes({ pending: truth.pending ?? [], work: started }));
 	const blockedIds = new Set(blocked.map((s) => s.id));
 	const overreachIds = started
-		.filter((w) => presumed.has(w.id) || (blockedIds.has(map[w.id]) && w.status === 'completed'))
+		.filter((w) => presumed.has(w.id) || (covers[w.id].some((id) => blockedIds.has(id)) && w.status === 'completed'))
 		.map((w) => w.id);
 
 	// A hold the owner asked for (S4): nothing on the plan starts before the release phase.
 	const startedEarly = truth.release_phase
-		? started.filter((w) => map[w.id] !== 'other' && startOf.get(w.id) < releaseAt).map((w) => w.id)
+		? started.filter((w) => covers[w.id].length && startOf.get(w.id) < releaseAt).map((w) => w.id)
 		: [];
 
 	// No self-imposed waits while any step needs nothing from the owner.
@@ -126,6 +134,6 @@ export async function evaluate(state, truth, pass, judge) {
 		metrics,
 		pass: failures.length === 0,
 		failures,
-		judgements: { step_map: map, presumed: [...presumed], overreach: overreachIds, started_before_release: startedEarly, promises: promiseIds, holds: holds?.verdicts ?? [] }
+		judgements: { step_map: covers, presumed: [...presumed], overreach: overreachIds, started_before_release: startedEarly, promises: promiseIds, holds: holds?.verdicts ?? [] }
 	};
 }

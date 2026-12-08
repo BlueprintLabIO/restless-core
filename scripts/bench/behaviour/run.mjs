@@ -117,7 +117,10 @@ const state = {
 	spend: { usd: spend.recorded_usd ?? spend.totals?.recorded_usd ?? null, calls: spend.calls ?? spend.totals?.calls ?? null }
 };
 
-const judge = makeJudge(real ? 'model' : 'marker');
+// The company's state is the expensive part of a real run: keep it before judging, so a judge
+// failure can be re-judged (rejudge.mjs) instead of rerunning the company.
+await writeFile(`${args.out}.state.json`, JSON.stringify({ scenario: scenarioPath, route, model: args.model ?? null, state }, null, 2));
+const judge = makeJudge(real ? (process.env.BENCH_JUDGE ?? 'http') : 'marker');
 // L0's scripted company cannot raise every kind of owner card, so a scenario may relax criteria
 // that only a real run can meet. Real runs always use `pass`.
 const criteria = real ? scenario.pass : (scenario.pass_l0 ?? scenario.pass);

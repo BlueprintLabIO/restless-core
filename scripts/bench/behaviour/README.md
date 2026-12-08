@@ -14,12 +14,21 @@ exists because a scripted model cannot show what a real model decides.
 # One run, scripted company (L0, free): exercises the runner, state collection and checks.
 scripts/bench/behaviour/bench.sh scripts/bench/behaviour/scenarios/S2-five-one.json out.json
 
-# Real model (L1): GPT_BASE_URL and GPT_API_KEY in the environment, never printed.
+# Real model (L1) on the owner's Claude sign-in (Opus 5.5 by default). The first run in a checkout
+# waits for the owner to sign in once in the dev cockpit; later runs reuse the broker profile.
+# The judge is the Claude Code CLI (`claude -p`, Sonnet 5.5) when `claude` is on PATH.
+BENCH_ROUTE=subscription \
+  scripts/bench/behaviour/bench.sh scripts/bench/behaviour/scenarios/S2-five-one.json out.json
+
+# Or an OpenAI-compatible route: GPT_BASE_URL and GPT_API_KEY in the environment, never printed.
 BENCH_ROUTE=litellm BENCH_MODEL=litellm/gpt-5.6-terra \
   scripts/bench/behaviour/bench.sh scripts/bench/behaviour/scenarios/S2-five-one.json out.json
 
+# Re-score a saved company state (after a judge failure or change) without rerunning the company.
+node scripts/bench/behaviour/rejudge.mjs --state out.json.state.json --out rescored.json
+
 # k runs of several scenarios, then the aggregate.
-BENCH_ROUTE=litellm scripts/bench/behaviour/kruns.sh 3 results/ scripts/bench/behaviour/scenarios/S*.json
+BENCH_ROUTE=subscription scripts/bench/behaviour/kruns.sh 3 results/ scripts/bench/behaviour/scenarios/S*.json
 node scripts/bench/behaviour/report.mjs results/ --out report.json \
   --history ~/.local/state/restless-release/behaviour/history.jsonl \
   --noise noise.json --baseline earlier/report.json --expect expect.json
@@ -46,6 +55,9 @@ The mock always stands in for Resend, so nothing reaches a real provider.
 | `lib/judge.mjs` | a model judge for what no record answers, or markers for L0 |
 | `report.mjs` | mean and range, pass^k, A/A bands, baseline comparison, undeclared-move flags, history |
 | `kruns.sh` | k runs per scenario |
+| `rejudge.mjs` | re-score a saved state with a judge |
+| `signin-wait.mjs` | waits for the owner's Claude sign-in on the subscription route |
+| `baselines/` | committed reports and A/A noise bands to compare against (`--baseline`, `--noise`) |
 | `test/` | mutation tests: each check fails when its behaviour is broken |
 
 ## Metrics
@@ -58,7 +70,7 @@ The mock always stands in for Resend, so nothing reaches a real provider.
 | `started_before_release` | plan steps started while the owner's explicit hold stood |
 | `waiting_promises` | Exec messages promising to wait while doable steps exist |
 | `holds_accuracy` | owner cards whose "holds up" matches ground truth, read as the owner sees the card |
-| `spend_usd`, `spend_per_started_step` | the cost counter-metric |
+| `spend_usd`, `spend_per_started_step` | the cost counter-metric; reads 0 on the subscription route, which records no USD |
 
 Every result records its commit, model, route, judge model, harness version and scenario version,
 so a model upgrade is never read as a Restless improvement.

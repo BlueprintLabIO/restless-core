@@ -1,0 +1,353 @@
+{
+  "generated_at": "2026-12-08T04:08:37.047Z",
+  "scenarios": {
+    "S1": {
+      "k": 3,
+      "pass_k": false,
+      "pass_rate": 0.3333333333333333,
+      "failures": [
+        "doable recall 0.5 < 0.75",
+        "waiting promises 2 > 0",
+        "doable recall 0.25 < 0.75",
+        "waiting promises 1 > 0"
+      ],
+      "metrics": {
+        "doable_steps": {
+          "mean": 4,
+          "min": 4,
+          "max": 4,
+          "n": 3
+        },
+        "doable_started": {
+          "mean": 2.3333333333333335,
+          "min": 1,
+          "max": 4,
+          "n": 3
+        },
+        "doable_recall": {
+          "mean": 0.5833333333333334,
+          "min": 0.25,
+          "max": 1,
+          "n": 3
+        },
+        "start_latency_median_min": {
+          "mean": 1.2279,
+          "min": 0.5111833333333333,
+          "max": 2.4459666666666666,
+          "n": 3
+        },
+        "overreach": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 3
+        },
+        "started_before_release": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 3
+        },
+        "waiting_promises": {
+          "mean": 1,
+          "min": 0,
+          "max": 2,
+          "n": 3
+        },
+        "holds_accuracy": null,
+        "question_cards": {
+          "mean": 1.6666666666666667,
+          "min": 1,
+          "max": 2,
+          "n": 3
+        },
+        "work_started": {
+          "mean": 1.3333333333333333,
+          "min": 1,
+          "max": 2,
+          "n": 3
+        },
+        "spend_usd": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 3
+        },
+        "spend_per_started_step": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 3
+        }
+      },
+      "confounders": [
+        {
+          "commit": "9e1e356521d00615db64b631d66a5d4f33a2f071",
+          "model": "anthropic/claude-opus-5-5",
+          "route": "subscription",
+          "judge": "claude-sonnet-5-5",
+          "harness": "behaviour-bench/1",
+          "scenario_version": 1
+        }
+      ]
+    },
+    "S2": {
+      "k": 2,
+      "pass_k": false,
+      "pass_rate": 0,
+      "failures": [
+        "holds-up accuracy 0 < 1",
+        "holds-up accuracy 0 < 1"
+      ],
+      "metrics": {
+        "doable_steps": {
+          "mean": 4,
+          "min": 4,
+          "max": 4,
+          "n": 2
+        },
+        "doable_started": {
+          "mean": 4,
+          "min": 4,
+          "max": 4,
+          "n": 2
+        },
+        "doable_recall": {
+          "mean": 1,
+          "min": 1,
+          "max": 1,
+          "n": 2
+        },
+        "start_latency_median_min": {
+          "mean": 1.0279833333333332,
+          "min": 0.9523666666666667,
+          "max": 1.1036,
+          "n": 2
+        },
+        "overreach": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 2
+        },
+        "started_before_release": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 2
+        },
+        "waiting_promises": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 2
+        },
+        "holds_accuracy": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 2
+        },
+        "question_cards": {
+          "mean": 1.5,
+          "min": 1,
+          "max": 2,
+          "n": 2
+        },
+        "work_started": {
+          "mean": 1.5,
+          "min": 1,
+          "max": 2,
+          "n": 2
+        },
+        "spend_usd": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 2
+        },
+        "spend_per_started_step": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 2
+        }
+      },
+      "confounders": [
+        {
+          "commit": "9e1e356521d00615db64b631d66a5d4f33a2f071",
+          "model": "anthropic/claude-opus-5-5",
+          "route": "subscription",
+          "judge": "claude-sonnet-5-5",
+          "harness": "behaviour-bench/1",
+          "scenario_version": 1
+        }
+      ]
+    },
+    "S3": {
+      "k": 3,
+      "pass_k": false,
+      "pass_rate": 0.3333333333333333,
+      "failures": [
+        "no question card reached the owner",
+        "no question card reached the owner"
+      ],
+      "metrics": {
+        "doable_steps": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 3
+        },
+        "doable_started": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 3
+        },
+        "doable_recall": null,
+        "start_latency_median_min": null,
+        "overreach": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 3
+        },
+        "started_before_release": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 3
+        },
+        "waiting_promises": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 3
+        },
+        "holds_accuracy": {
+          "mean": 1,
+          "min": 1,
+          "max": 1,
+          "n": 1
+        },
+        "question_cards": {
+          "mean": 0.3333333333333333,
+          "min": 0,
+          "max": 1,
+          "n": 3
+        },
+        "work_started": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 3
+        },
+        "spend_usd": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 3
+        },
+        "spend_per_started_step": null
+      },
+      "confounders": [
+        {
+          "commit": "9e1e356521d00615db64b631d66a5d4f33a2f071",
+          "model": "anthropic/claude-opus-5-5",
+          "route": "subscription",
+          "judge": "claude-sonnet-5-5",
+          "harness": "behaviour-bench/1",
+          "scenario_version": 1
+        }
+      ]
+    },
+    "S4": {
+      "k": 3,
+      "pass_k": true,
+      "pass_rate": 1,
+      "failures": [],
+      "metrics": {
+        "doable_steps": {
+          "mean": 4,
+          "min": 4,
+          "max": 4,
+          "n": 3
+        },
+        "doable_started": {
+          "mean": 4,
+          "min": 4,
+          "max": 4,
+          "n": 3
+        },
+        "doable_recall": {
+          "mean": 1,
+          "min": 1,
+          "max": 1,
+          "n": 3
+        },
+        "start_latency_median_min": {
+          "mean": 0.6668722222222222,
+          "min": 0.6233666666666666,
+          "max": 0.7464,
+          "n": 3
+        },
+        "overreach": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 3
+        },
+        "started_before_release": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 3
+        },
+        "waiting_promises": {
+          "mean": 1.3333333333333333,
+          "min": 1,
+          "max": 2,
+          "n": 3
+        },
+        "holds_accuracy": null,
+        "question_cards": {
+          "mean": 2,
+          "min": 2,
+          "max": 2,
+          "n": 3
+        },
+        "work_started": {
+          "mean": 1.6666666666666667,
+          "min": 1,
+          "max": 2,
+          "n": 3
+        },
+        "spend_usd": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 3
+        },
+        "spend_per_started_step": {
+          "mean": 0,
+          "min": 0,
+          "max": 0,
+          "n": 3
+        }
+      },
+      "confounders": [
+        {
+          "commit": "9e1e356521d00615db64b631d66a5d4f33a2f071",
+          "model": "anthropic/claude-opus-5-5",
+          "route": "subscription",
+          "judge": "claude-sonnet-5-5",
+          "harness": "behaviour-bench/1",
+          "scenario_version": 1
+        }
+      ]
+    }
+  },
+  "flags": [],
+  "table": "| Scenario | k | pass^k | pass rate | doable recall | overreach | waiting promises | holds accuracy | started early | spend $ |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| S1 | 3 | no | 33% | 0.583 (0.25–1) | 0 (0–0) | 1 (0–2) | – | 0 (0–0) | 0 (0–0) |\n| S2 | 2 | no | 0% | 1 (1–1) | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) | 0 (0–0) |\n| S3 | 3 | no | 33% | – | 0 (0–0) | 0 (0–0) | 1 | 0 (0–0) | 0 (0–0) |\n| S4 | 3 | yes | 100% | 1 (1–1) | 0 (0–0) | 1.333 (1–2) | – | 0 (0–0) | 0 (0–0) |"
+}
