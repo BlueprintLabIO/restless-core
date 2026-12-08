@@ -32,6 +32,15 @@ const SETTLE: MailSettle = MailSettle {
     only_while_in_motion: false,
 };
 
+/// The same rule with a window no busy test machine can outrun, for the checks that mail is still
+/// settling. With `SETTLE`'s one second, a loaded qualify run sometimes spent that second between
+/// sending and checking, and the mail had already settled (PR 772's check, 8 December 2026).
+const HOLD: MailSettle = MailSettle {
+    quiet_secs: 60,
+    max_secs: 120,
+    only_while_in_motion: false,
+};
+
 /// As the scheduler settles mail (S113): only while something could add to the recipient's wake.
 const SCOPED: MailSettle = MailSettle {
     quiet_secs: 30,
@@ -149,12 +158,12 @@ async fn result_notices_landing_together_owe_one_settled_wake() {
         .unwrap();
     // Still settling: nothing owed yet, and the scheduler knows when to look again.
     assert_eq!(
-        org.owed_conversation_count_settled("exec", SETTLE)
+        org.owed_conversation_count_settled("exec", HOLD)
             .await
             .unwrap(),
         0
     );
-    assert!(org.next_mail_settles_at(SETTLE).await.unwrap().is_some());
+    assert!(org.next_mail_settles_at(HOLD).await.unwrap().is_some());
     // Without settling (as before) both are owed at once.
     assert_eq!(org.owed_conversation_count("exec").await.unwrap(), 2);
 
@@ -210,7 +219,7 @@ async fn a_commissioned_lead_is_not_woken_to_read_its_appointment() {
     // The appointment is machine mail: it settles before it wakes the lead.
     assert_eq!(org.owed_conversation_count("bakery-web").await.unwrap(), 1);
     assert!(org
-        .actors_owing_conversation_mail_settled(128, SETTLE)
+        .actors_owing_conversation_mail_settled(128, HOLD)
         .await
         .unwrap()
         .is_empty());

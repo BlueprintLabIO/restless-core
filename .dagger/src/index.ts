@@ -40,33 +40,39 @@ function cockpit(source: Directory): Container {
   return project(source, 'web').withExec(['npm', 'run', 'check']).withExec(['npm', 'run', 'build']);
 }
 
-function rust(source: Directory): Container {
-  return dag.container().from(RUST_IMAGE)
-    .withEnvVariable('CARGO_BUILD_JOBS', cargoJobs()).withEnvVariable('CARGO_INCREMENTAL', '0')
-    // Cargo's download lock is $CARGO_HOME/.package-cache, outside these volumes, so concurrent
-    // pipelines unpacked the same crate at once (release run 40199351038). Dagger serialises them.
-    .withMountedCache('/usr/local/cargo/registry', dag.cacheVolume('restless-core-cargo-registry-v1'), { sharing: CacheSharingMode.Locked })
-    .withMountedCache('/usr/local/cargo/git', dag.cacheVolume('restless-core-cargo-git-v1'), { sharing: CacheSharingMode.Locked })
-    .withMountedCache('/src/target', dag.cacheVolume('restless-core-cargo-check-v1'))
-    .withDirectory('/src', source, { include: ['Cargo.toml', 'Cargo.lock', 'crates/**', 'contracts/**', 'docs/COMPANY_OPERATING_RULES.md',
-      'docs/sprints/sprint-36/contract/v1/*.json',
-      'tools/codex-runner/**', 'tools/custom-harness/**', 'tools/harness-auth/**', 'tools/schedule-test-proxy.py'], exclude: EXCLUDES })
-    .withWorkdir('/src');
-}
-
 const POSTGRES_IMAGE = 'postgres:17-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24';
 const NEXTEST_VERSION = '0.9.149';
 const NEXTEST_SHA256 = '32d1d8c0567b7a80bee2bad8bb09125c846da96bc009b2de11ec08557290c770';
 
 /**
- * The engine and orgintel suites against a throwaway Postgres, through cargo-nextest's `qualify`
- * profile (.config/nextest.toml): each test runs in its own process and its own new database, so
- * tests neither queue on SQLx's per-database migration lock nor race on shared schemas. The suites
- * hold their own Cargo volumes, so they compile beside the `rust` group instead of waiting on its
- * locked registry, and keep a warm test-profile build between PRs. Tests that need Docker, a
- * company image or a model key skip on their own.
+ * Every Rust check of a qualify in one container and one Cargo target, so the workspace compiles
+ * once per run. The `rust` group (workspace check, restlessd's projection and public-key boundary
+ * tests, restless-machine's isolation tests) and the `engine` group (the engine and orgintel suites)
+ * used to build in two containers with two targets at once, each with every core: the same test
+ * build twice, fighting for the CPU, 7 to 13 minutes a PR on 8 December 2026.
+ *
+ * Tests run through cargo-nextest's `qualify` profile (.config/nextest.toml) against a throwaway
+ * Postgres: each engine and orgintel test runs in its own process and its own new database, so
+ * tests neither queue on SQLx's per-database migration lock nor race on shared schemas. Tests that
+ * need Docker, a company image or a model key skip on their own.
+ *
+ * Incremental compilation is on: the target is a cache that lives on the owner's computer between
+ * PRs, and most PRs change a few workspace crates, which is the case incremental builds are for.
+ * Release builds (rustBinaries) stay non-incremental.
  */
-function engineTests(source: Directory): Container {
+function rustTests(source: Directory, groups: { rust: boolean; engine: boolean }): Container {
+  const packages = [
+    ...(groups.engine ? ['restless-engine', 'restless-orgintel'] : []),
+    ...(groups.rust ? ['restless-machine', 'restlessd'] : []),
+  ];
+  const filter = [
+    ...(groups.engine ? ['package(restless-engine)', 'package(restless-orgintel)'] : []),
+    ...(groups.rust ? ['package(restless-machine)',
+      '(package(restlessd) & (test(company_projection::tests) | test(public_jwks_routes_are_method_and_path_exact)))'] : []),
+  ].join(' | ');
+  const run = ['mkdir -p "$RESTLESS_NATIVE_TEST_ROOT"',
+    ...(groups.rust ? ['cargo check --workspace --locked'] : []),
+    `exec cargo nextest run --locked --profile qualify ${packages.map((name) => `-p ${name}`).join(' ')} -E '${filter}'`];
   const database = dag.container().from(POSTGRES_IMAGE)
     .withEnvVariable('POSTGRES_USER', 'restless').withEnvVariable('POSTGRES_PASSWORD', 'restless')
     .withEnvVariable('POSTGRES_DB', 'restless_test')
@@ -78,7 +84,7 @@ function engineTests(source: Directory): Container {
       // Disposable: durability buys nothing here, and fsync dominates schema-heavy tests.
       '-c', 'fsync=off', '-c', 'synchronous_commit=off', '-c', 'full_page_writes=off'] });
   return dag.container().from(RUST_IMAGE)
-    .withEnvVariable('CARGO_BUILD_JOBS', cargoJobs()).withEnvVariable('CARGO_INCREMENTAL', '0')
+    .withEnvVariable('CARGO_BUILD_JOBS', cargoJobs()).withEnvVariable('CARGO_INCREMENTAL', '1')
     .withExec(['/bin/sh', '-ec', 'apt-get update -qq && apt-get install -y -qq --no-install-recommends postgresql-client >/dev/null'
       + ` && curl -fsSL --retry 3 -o /tmp/nextest.tgz https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/cargo-nextest-${NEXTEST_VERSION}-x86_64-unknown-linux-gnu.tar.gz`
       + ` && echo "${NEXTEST_SHA256}  /tmp/nextest.tgz" | sha256sum -c - && tar -xzf /tmp/nextest.tgz -C /usr/local/cargo/bin && rm /tmp/nextest.tgz`])
@@ -95,8 +101,7 @@ function engineTests(source: Directory): Container {
     .withEnvVariable('RESTLESS_TEST_ADMIN_URL', 'postgres://restless:restless@postgres:5432/restless_test')
     .withEnvVariable('RESTLESS_NATIVE_TEST_ROOT', '/tmp/restless-native-tests')
     .withEnvVariable('RUST_MIN_STACK', '16777216')
-    .withExec(['/bin/sh', '-ec', 'mkdir -p "$RESTLESS_NATIVE_TEST_ROOT"'
-      + ' && exec cargo nextest run --locked --profile qualify -p restless-engine -p restless-orgintel']);
+    .withExec(['/bin/sh', '-ec', run.join(' && ')]);
 }
 
 function checkPlatform(platform: string): asserts platform is Platform {
@@ -336,12 +341,11 @@ export class RestlessCore {
     const runs = (group: string) => groups.size === 0 || groups.has(group);
     const checks: [string, string, () => Promise<unknown>][] = [
       ['release', 'schema version', () => this.verifySchemaVersion(source).sync()],
-      ['rust', 'rust check and boundary tests', () => rust(source).withExec(['cargo', 'check', '--workspace', '--locked'])
-        .withExec(['cargo', 'test', '--locked', '-p', 'restlessd', 'company_projection::tests'])
-        .withExec(['cargo', 'test', '--locked', '-p', 'restlessd', 'public_jwks_routes_are_method_and_path_exact']).sync()],
-      ['rust', 'paired machine isolation tests', () => rust(source)
-        .withExec(['cargo', 'test', '--locked', '-p', 'restless-machine']).sync()],
-      ['engine', 'engine and orgintel tests', () => engineTests(source).sync()],
+      // One entry for both Rust groups: they share one compile (rustTests).
+      ...(runs('rust') || runs('engine') ? [[runs('rust') ? 'rust' : 'engine',
+        [runs('rust') && 'rust check, boundary and machine isolation tests', runs('engine') && 'engine and orgintel tests']
+          .filter(Boolean).join('; '),
+        () => rustTests(source, { rust: runs('rust'), engine: runs('engine') }).sync()] as [string, string, () => Promise<unknown>]] : []),
       ['web', 'cockpit check and build', () => cockpit(source).sync()],
       ['web', 'cockpit unit tests', () => project(source, 'web').withExec(['npm', 'test']).sync()],
       ['web', 'browser overlays', () => this.verifyOverlays(source).sync()],
