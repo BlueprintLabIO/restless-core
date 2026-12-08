@@ -301,6 +301,72 @@ fn valid_company_cwd(value: &str) -> bool {
 
 static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 
+/// Test runs only: the prefix of schemas `<prefix>_0`, `<prefix>_1`, ..., already migrated, that new
+/// companies in this database take over instead of running every migration themselves. The
+/// qualify check (.config/nextest/own-database.sh) copies each test's database from one migrated
+/// template, so a test's first few companies start in milliseconds instead of seconds; later ones
+/// migrate as usual. Unset everywhere else.
+pub const TEST_SCHEMA_TEMPLATE_ENV: &str = "RESTLESS_TEST_SCHEMA_TEMPLATE";
+
+/// Test runs only: set by .config/nextest/own-database.sh, which drops the test's whole database
+/// when the test exits, so `drop_schema` has nothing to do. Unset everywhere else.
+pub const TEST_DATABASE_DISPOSABLE_ENV: &str = "RESTLESS_TEST_DATABASE_DISPOSABLE";
+
+/// Rename a spare test template schema to `company` when this database has one and `company` is
+/// new. Functions pinned to the template's name follow it, as a company import does. The
+/// migrations recorded inside the schema come along, so the migrator that follows finds nothing
+/// to apply.
+async fn adopt_test_template(tx: &mut Transaction<'_, Postgres>, company: &str) -> Result<()> {
+    let Ok(prefix) = std::env::var(TEST_SCHEMA_TEMPLATE_ENV) else {
+        return Ok(());
+    };
+    // The template's own schemas are built through `ensure` too.
+    if company.starts_with(&prefix) || !valid_schema_name(&prefix) {
+        return Ok(());
+    }
+    // Two new companies in one database must not both take the same template.
+    sqlx::query(
+        "SELECT pg_advisory_xact_lock(hashtextextended('restless-orgintel-test-template', 0))",
+    )
+    .execute(&mut **tx)
+    .await?;
+    let exists: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = $1)")
+            .bind(company)
+            .fetch_one(&mut **tx)
+            .await?;
+    if exists {
+        return Ok(());
+    }
+    let template: Option<String> = sqlx::query_scalar(
+        "SELECT nspname::text FROM pg_namespace WHERE nspname ~ ('^' || $1 || '_[0-9]+$') \
+         ORDER BY nspname LIMIT 1",
+    )
+    .bind(&prefix)
+    .fetch_optional(&mut **tx)
+    .await?;
+    let Some(template) = template else {
+        return Ok(());
+    };
+    sqlx::query(&format!("ALTER SCHEMA {template} RENAME TO {company}"))
+        .execute(&mut **tx)
+        .await?;
+    sqlx::query(&format!(
+        "DO $restless$ DECLARE f record; BEGIN \
+           FOR f IN SELECT p.oid::regprocedure AS signature FROM pg_proc p \
+               JOIN pg_namespace n ON n.oid = p.pronamespace \
+              WHERE n.nspname = '{company}' \
+                AND EXISTS (SELECT 1 FROM unnest(coalesce(p.proconfig, '{{}}')) setting WHERE setting LIKE 'search_path=%') \
+           LOOP \
+             EXECUTE format('ALTER FUNCTION %s SET search_path TO %I, pg_catalog, pg_temp', f.signature, '{company}'); \
+           END LOOP; \
+         END $restless$"
+    ))
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
 /// One company's coordination state. Cheap to clone (a pool inside).
 #[derive(Clone)]
 pub struct OrgIntel {
@@ -378,6 +444,11 @@ impl OrgIntel {
     /// Drop this company's schema and everything in it. Company teardown —
     /// the one destructive operation here, and it is never called implicitly.
     pub async fn drop_schema(&self) -> Result<()> {
+        // A test's own database goes whole when the test ends (own-database.sh), and a cascade
+        // through every company table cost most of a second per test.
+        if std::env::var_os(TEST_DATABASE_DISPOSABLE_ENV).is_some() {
+            return Ok(());
+        }
         sqlx::query(&format!("DROP SCHEMA IF EXISTS {} CASCADE", self.schema))
             .execute(&self.pool)
             .await?;
@@ -426,6 +497,7 @@ impl OrgIntel {
             .bind(format!("restless-orgintel-schema:{company}"))
             .execute(&mut *schema_tx)
             .await?;
+        adopt_test_template(&mut schema_tx, company).await?;
         sqlx::query(&format!("CREATE SCHEMA IF NOT EXISTS {company}"))
             .execute(&mut *schema_tx)
             .await?;
