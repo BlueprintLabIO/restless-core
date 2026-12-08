@@ -1,5 +1,5 @@
 # cargo-nextest settings. `qualify` is the PR and release check of the engine and orgintel suites
-# (.dagger/src/index.ts, engineTests): every test in its own process and its own database, all
+# (.dagger/src/index.ts, rustTests): every test in its own process and its own database, all
 # failures reported at the end, and a hung test killed instead of holding the check until its
 # timeout. It needs RESTLESS_TEST_ADMIN_URL (a disposable server) and psql. Wrapper scripts are
 # still experimental in nextest; the check pins its version (NEXTEST_VERSION in index.ts).
@@ -16,8 +16,10 @@ slow-timeout = { period = "60s", terminate-after = 5 }
 [scripts.wrapper.own-database]
 command = { command-line = ".config/nextest/own-database.sh", relative-to = "workspace-root" }
 
+# Only the engine and orgintel suites use a database; restlessd and restless-machine tests in the same
+# run (rustTests in .dagger/src/index.ts) need none, so they skip the create and drop.
 [[profile.qualify.scripts]]
-filter = "all()"
+filter = "package(restless-engine) | package(restless-orgintel)"
 run-wrapper = "own-database"
 
 # The longest test (about 90 s: seven native-cap scenarios) starts first, so it never sets the tail.
