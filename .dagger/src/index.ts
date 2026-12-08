@@ -72,6 +72,9 @@ function rustTests(source: Directory, groups: { rust: boolean; engine: boolean }
   ].join(' | ');
   const run = ['mkdir -p "$RESTLESS_NATIVE_TEST_ROOT"',
     ...(groups.rust ? ['cargo check --workspace --locked'] : []),
+    // One migrated company schema for every test database to copy (own-database.sh).
+    ...(groups.engine ? ['psql "$RESTLESS_TEST_ADMIN_URL" -qAtc "CREATE DATABASE $RESTLESS_TEST_TEMPLATE_DATABASE" >/dev/null',
+      'cargo run --locked -q -p restless-orgintel --example test_template -- "${RESTLESS_TEST_ADMIN_URL%/*}/$RESTLESS_TEST_TEMPLATE_DATABASE"'] : []),
     `exec cargo nextest run --locked --profile qualify ${packages.map((name) => `-p ${name}`).join(' ')} -E '${filter}'`];
   const database = dag.container().from(POSTGRES_IMAGE)
     .withEnvVariable('POSTGRES_USER', 'restless').withEnvVariable('POSTGRES_PASSWORD', 'restless')
@@ -99,6 +102,8 @@ function rustTests(source: Directory, groups: { rust: boolean; engine: boolean }
     .withWorkdir('/src')
     .withServiceBinding('postgres', database)
     .withEnvVariable('RESTLESS_TEST_ADMIN_URL', 'postgres://restless:restless@postgres:5432/restless_test')
+    .withEnvVariable('RESTLESS_TEST_TEMPLATE_DATABASE', 'restless_test_template')
+    .withEnvVariable('RESTLESS_TEST_SCHEMA_TEMPLATE', 'restless_test_template')
     .withEnvVariable('RESTLESS_NATIVE_TEST_ROOT', '/tmp/restless-native-tests')
     .withEnvVariable('RUST_MIN_STACK', '16777216')
     .withExec(['/bin/sh', '-ec', run.join(' && ')]);
