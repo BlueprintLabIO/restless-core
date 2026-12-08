@@ -972,6 +972,10 @@ fn export_volume(volume: &str, image: &str, destination: &Path) -> Result<()> {
         .args([
             "run",
             "--rm",
+            // The archive streams over stdout; without this Docker also keeps a second copy of
+            // the whole volume in the helper's log and can fill the disk.
+            "--log-driver",
+            "none",
             "--network",
             "none",
             "--user",
