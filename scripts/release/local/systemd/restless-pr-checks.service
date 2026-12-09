@@ -1,13 +1,19 @@
 # Local PR checks (scripts/release/local/pr-checks.sh). Install:
 #   cp scripts/release/local/systemd/restless-pr-checks.* ~/.config/systemd/user/
 #   systemctl --user daemon-reload && systemctl --user enable --now restless-pr-checks.timer
+#
+# The checks run from a checkout of their own, ~/.local/share/restless-ci/core: a detached worktree
+# of ~/code/restless-core, moved to the newest main before every run. Until 9 Dec they ran from a
+# work worktree, which ran whatever that branch held and would break when work trees are cleaned.
 [Unit]
 Description=Restless local PR checks (qualify each open pull request, post local-ci)
 
 [Service]
 Type=oneshot
-WorkingDirectory=%h/code/work/ghapp-fix
+# Create the checkout once, then follow main. A failed fetch keeps the last main rather than stop.
+ExecStartPre=/bin/bash -lc 'd=%h/.local/share/restless-ci/core; [ -d "$$d" ] || git -C %h/code/restless-core worktree add -q --detach "$$d" origin/main || exit 1; git -C "$$d" fetch -q origin main && git -C "$$d" checkout -q --detach FETCH_HEAD; exit 0'
+WorkingDirectory=-%h/.local/share/restless-ci/core
 # A login shell, so node, npm, gh and dagger are on PATH as they are for the owner.
-ExecStart=/bin/bash -lc %h/code/work/ghapp-fix/scripts/release/local/pr-checks.sh
+ExecStart=/bin/bash -lc %h/.local/share/restless-ci/core/scripts/release/local/pr-checks.sh
 Nice=10
 TimeoutStartSec=8h
