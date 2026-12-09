@@ -959,10 +959,24 @@ fn helper_image(profile: &MachineProfile, company: &str) -> Result<String> {
     if output.status.success() {
         return Ok(String::from_utf8_lossy(&output.stdout).trim().to_string());
     }
-    Ok(std::env::var("RESTLESS_COMPANY_IMAGE")
+    let image = std::env::var("RESTLESS_COMPANY_IMAGE")
         .ok()
         .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| profile.docker_image_name()))
+        .unwrap_or_else(|| profile.docker_image_name());
+    let present = Command::new("docker")
+        .args(["image", "inspect", "-f", "{{.Id}}", &image])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .context("run docker")?
+        .success();
+    if !present {
+        bail!(
+            "no company image {image} on this machine to copy {company}'s files with; run this from the installed Restless, or set RESTLESS_COMPANY_IMAGE to a company image that is here"
+        );
+    }
+    Ok(image)
 }
 
 fn export_volume(volume: &str, image: &str, destination: &Path) -> Result<()> {

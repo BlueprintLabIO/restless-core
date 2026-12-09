@@ -365,6 +365,7 @@ pub fn export(company: &str, output: PathBuf) -> Result<ExportReport> {
 
 pub fn import(archive: PathBuf, rename: Option<String>) -> Result<ImportReport> {
     let profile = MachineProfile::from_env()?;
+    refuse_other_build_than_installed()?;
     contract::load_release_environment()?;
     let root = profile.state_root.clone();
     let admin_url = plane_database_url(&root)?.with_context(|| {
@@ -425,6 +426,9 @@ pub fn import(archive: PathBuf, rename: Option<String>) -> Result<ImportReport> 
         .collect();
 
     // Nothing at the destination changes until every refusal check has passed.
+    if manifest.volume || manifest.attachments || !manifest.tools.is_empty() {
+        helper_image(&profile, &target)?;
+    }
     let schema_ready = psql(
         &admin_url,
         "SELECT to_regclass('restless_authority.records') IS NOT NULL",
@@ -1506,6 +1510,31 @@ fn rename_strings(value: &mut Value, source: &str, target: &str) {
             .for_each(|item| rename_strings(item, source, target)),
         _ => {}
     }
+}
+
+/// Set to import with a build other than the installed Restless, knowing the installed one must
+/// open the company: development installs, mostly.
+const IMPORT_WITH_ANY_BUILD_ENV: &str = "RESTLESS_IMPORT_WITH_ANY_BUILD";
+
+/// The installed Restless opens the imported company, so it is the one that must judge whether it
+/// can: its database version, its company image (release.env beside its binary). On 8 Dec a newer
+/// development build imported three companies the installed Core then could not open, and found
+/// no company image because only the installed release names one.
+fn refuse_other_build_than_installed() -> Result<()> {
+    let layout = super::super::Layout::discover()?;
+    let Ok(installed) = layout.current.canonicalize() else {
+        return Ok(()); // Nothing installed by the appliance: this build is all there is.
+    };
+    let running = std::env::current_exe()
+        .and_then(|exe| exe.canonicalize())
+        .context("find this program")?;
+    if running.starts_with(&installed) || std::env::var_os(IMPORT_WITH_ANY_BUILD_ENV).is_some() {
+        return Ok(());
+    }
+    bail!(
+        "this is not the installed Restless ({}), which is the one that will open the company; run `restless company import` from the installed release, update it first if the archive is newer, or set {IMPORT_WITH_ANY_BUILD_ENV}=1 to import with this build anyway",
+        installed.display()
+    )
 }
 
 /// The schema is the company's name. Functions pinned to the old name follow it.
