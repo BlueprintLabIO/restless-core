@@ -32,7 +32,14 @@ core_groups() {
     [ -n "$path" ] || continue
     case "$path" in
       .dagger/*|scripts/release/*|infra/*|contracts/*|release/*|LICENSE|docs/COMPANY_OPERATING_RULES.md) echo all; return ;;
-      crates/*|Cargo.toml|Cargo.lock|rust-toolchain*) groups+=(rust engine release) ;;
+      # The engine and orgintel suites build on these crates (cargo tree -p restless-engine), and one
+      # engine test reads the CLI sources named here. Other crates (restless, restless-owner,
+      # restless-runtime-bridge, restlessd) skip those suites; a release still runs everything.
+      crates/restless-engine/*|crates/restless-orgintel/*|crates/restless-contracts/*) groups+=(rust engine release) ;;
+      crates/restless-machine/*|crates/restless-model-gateway/*|crates/restless-runtime-bridge-protocol/*) groups+=(rust engine release) ;;
+      crates/restless/src/main.rs|crates/restless/src/document.rs|crates/restless/src/sheet.rs|crates/restless/src/direction.rs) groups+=(rust engine release) ;;
+      Cargo.toml|Cargo.lock|rust-toolchain*) groups+=(rust engine release) ;;
+      crates/*) groups+=(rust release) ;;
       # The engine tests read the generated web contract and the identity corpora.
       web/src/lib/model/generated/*|web/src/lib/model/fixtures/*) groups+=(web issuer engine) ;;
       docs/dogfood/company-identity/*) groups+=(engine) ;;
