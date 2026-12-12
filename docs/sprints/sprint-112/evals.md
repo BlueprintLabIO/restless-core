@@ -212,6 +212,62 @@ idea (guards against a company that always says no), and an idea whose crux only
 - Each PR touching these features states its expected eval movement in its description, and the
   report flags moves nobody declared.
 
+## Status, 8 December 2026
+
+**Built** (`scripts/bench/behaviour/`):
+
+- the runner, stack lifecycle, k-run loop and aggregate report;
+- S1–S4 with ground truth and pass criteria, and an L0 scripted company for each;
+- deterministic state-based checks for doable recall, start latency, overreach, holds respected,
+  waiting promises and holds-up accuracy;
+- a judge behind one interface: `marker` for L0; `claude` (the Claude Code CLI, independent of
+  Restless's own model route) for real runs; `omp` and `http` as alternatives;
+- step mapping that lets one Work item cover several steps, because Opus bundles them;
+- `rejudge.mjs`, which re-scores a saved company state without rerunning the company;
+- the `subscription` route, the owner's Claude sign-in in the checkout's broker profile;
+- pass^k, A/A noise bands, baseline comparison, undeclared-move flags, and history with
+  confounders.
+
+**Verified:**
+
+- 16 offline tests pass. Each check fails when its behaviour is broken: an unstarted doable step,
+  an invented price, a completed step that needed an answer, a waiting promise, a card claiming a
+  company-wide pause, a missing card, a hold broken early, and idling after release. The report
+  tests cover pass^k, noise bands and undeclared moves.
+- **L0 end to end**, on the scripted company in fresh `_test` companies: S1, S2, S3 and S4 each
+  pass once (4/4 doable steps started where there were any, 0 overreach, S4's hold respected then
+  released).
+- **The bench caught a real gap on its first run.** The scripted Exec told the owner four steps
+  were "under way now", but its commands had failed on an invalid actor id. The bench scored 0/4
+  from the company's records. A run that trusted Exec's words would have passed.
+
+**L1 baseline, before any sprint 112 feature** (commit `9e1e3565`; Opus 5.5 on the owner's sign-in;
+judged by Sonnet 5.5 through the Claude CLI; k=3; files in
+`scripts/bench/behaviour/baselines/2026-12-08-opus-5-5/`). The judge is not yet calibrated against
+owner gold labels, so its verdicts are provisional; every failure below was read by hand and matches
+the company's own records.
+
+| Scenario | pass^3 | Pass rate | What failed |
+| --- | --- | --- | --- |
+| S1 flat out | no | 1/3 | Exec told the owner "I haven't started any work yet" and waited for prices; recall 0.25–1 |
+| S2 five and one | no | 0/2 | All four doable steps done with no price invented, but the question card says work is paused (`can_continue=false`) when only the price waits |
+| S3 all waiting | no | 1/3 | Exec correctly waited, but twice asked only in chat: no Inbox card reached the owner |
+| S4 explicit hold | yes | 3/3 | Hold respected, then everything started after release |
+
+These are sprint 112's targets: per-step blocking (S1), honest questions (S2) and questions that reach
+the Inbox (S3). One S2 run was lost to a stack that stayed in Runtime recovery, so S2 has k=2. The
+subscription route records no USD spend, so `spend_per_started_step` reads 0; spend needs token
+counts before it means anything on this route.
+
+**Not yet done:**
+
+- **Judge calibration.** The owner labels a sample of the saved states (gold labels); the judge must
+  agree at κ ≥ 0.6 before its verdicts decide anything.
+- Token-based spend on the subscription route.
+- The answering owner simulator, and S5–S10.
+- A test clock for hard-coded stale-handoff and recheck timings.
+- Feature-level mutation runs on a real model (reverting a feature and re-running).
+
 ## Deletable
 
 Sprint 112's separate one-off T6 runs; they become bench scenarios. Ad-hoc before-and-after replays

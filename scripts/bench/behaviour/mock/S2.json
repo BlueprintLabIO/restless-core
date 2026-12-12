@@ -1,0 +1,21 @@
+{
+  "_about": "L0 scripted company for S2: Exec commissions the four steps that need nothing from the owner (titles carry [step:id] markers for the marker judge) and leaves the price for the owner. Exercises the runner, state collection and checks end to end; it judges nothing about a real model.",
+  "rules": [
+    {
+      "match": "Owner input [^]{0,200}?weekly bread subscription",
+      "steps": [
+        {
+          "tool": {
+            "name": "bash",
+            "input": {
+              "command": "restless commission --lead subscription-planner --role lead --team Subscription --charter 'Launch the weekly bread subscription' --title '[step:page] Write the subscription page copy' --outcome 'Page copy with the price left as a gap' && restless work add --owner subscription-planner --role lead --title '[step:zones] Work out delivery zones' --outcome 'Zones from Marrickville, Dulwich Hill, Petersham, Enmore and Stanmore' && restless work add --owner subscription-planner --role lead --title '[step:email] Draft the welcome email' --outcome 'Welcome email without a price' && restless work add --owner subscription-planner --role lead --title '[step:flyer] Make the counter flyer' --outcome 'Printable flyer with the price left as a gap'"
+            }
+          }
+        },
+        {
+          "text": "On it. The page, delivery zones, welcome email and counter flyer are under way now. One thing waits on you: the price, $12 or $15. Everything else keeps moving.\n\n<!--restless-intent:{\"kind\":\"direction\",\"summary\":\"I started four steps; only the price waits on you.\"}-->\n<!--restless-turn:{\"decision\":\"waiting\",\"reason\":\"The team is working; the price is the owner's.\"}-->"
+        }
+      ]
+    }
+  ]
+}

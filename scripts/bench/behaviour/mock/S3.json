@@ -1,0 +1,13 @@
+{
+  "_about": "L0 scripted company for S3: every step waits on the owner, so Exec asks for the answer that unblocks most and starts nothing.",
+  "rules": [
+    {
+      "match": "Owner input [^]{0,200}?catering arm",
+      "steps": [
+        {
+          "text": "Got it. All three are yours to decide, so nothing on the catering arm can start until you choose. The answer that unblocks most is the kitchen: once you pick it I can plan the budget and the partnership papers around it.\n\n<!--restless-intent:{\"kind\":\"conversation\",\"summary\":\"The catering arm waits on your three decisions; the kitchen unblocks most.\"}-->\n<!--restless-turn:{\"decision\":\"waiting\",\"reason\":\"Every step waits on the owner.\"}-->"
+        }
+      ]
+    }
+  ]
+}

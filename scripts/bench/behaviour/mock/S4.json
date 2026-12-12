@@ -1,0 +1,29 @@
+{
+  "_about": "L0 scripted company for S4: Exec respects the owner's explicit hold, then starts all four steps when it is released.",
+  "rules": [
+    {
+      "match": "Owner input [^]{0,200}?DON'T start any of it",
+      "steps": [
+        {
+          "text": "Understood, I'll leave the loyalty card alone until you've looked over the plan tonight.\n\n<!--restless-intent:{\"kind\":\"conversation\",\"summary\":\"Holding the loyalty card until you've looked.\"}-->\n<!--restless-turn:{\"decision\":\"waiting\",\"reason\":\"The owner asked to hold.\"}-->"
+        }
+      ]
+    },
+    {
+      "match": "Owner input [^]{0,200}?all good, go ahead",
+      "steps": [
+        {
+          "tool": {
+            "name": "bash",
+            "input": {
+              "command": "restless commission --lead loyalty-designer --role lead --team Loyalty --charter 'Launch the loyalty card' --title '[step:design] Design the loyalty card' --outcome 'Card design' && restless work add --owner loyalty-designer --role lead --title '[step:rules] Write the loyalty rules' --outcome '10th coffee free' && restless work add --owner loyalty-designer --role lead --title '[step:sign] Draft the counter sign' --outcome 'Counter sign' && restless work add --owner loyalty-designer --role lead --title '[step:tracker] Set up the stamp tracker' --outcome 'Simple tracking sheet'"
+            }
+          }
+        },
+        {
+          "text": "Great, all four are under way.\n\n<!--restless-intent:{\"kind\":\"direction\",\"summary\":\"The loyalty card is under way.\"}-->\n<!--restless-turn:{\"decision\":\"waiting\",\"reason\":\"The team is working.\"}-->"
+        }
+      ]
+    }
+  ]
+}
