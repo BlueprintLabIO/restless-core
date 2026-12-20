@@ -1131,7 +1131,7 @@ pub async fn dispatch(request: Request, daemon: &Daemon, principal: Principal) -
                 &daemon.root,
                 &daemon.orgintel.database_url,
                 company,
-                &org,
+                Some(&org),
                 &daemon.spend,
             )
             .await

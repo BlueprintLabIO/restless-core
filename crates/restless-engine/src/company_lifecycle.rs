@@ -77,14 +77,28 @@ pub async fn export(daemon: &Daemon, company: &str) -> Result<PathBuf> {
     }
 
     // Work, goals and owner handoffs as OrgIntel holds them, when it can be read.
-    let work = match daemon.orgintel.get(company).await {
-        Ok(org) => match org.work_graph_snapshot().await {
-            Ok(snapshot) => serde_json::to_string_pretty(&snapshot).ok(),
-            Err(error) => {
-                tracing::warn!(company, %error, "export: work graph unreadable");
-                None
+    // An archived company's cell is opened for this read only.
+    let active = runtime::CompanyConfig::load(&daemon.root, company).is_ok();
+    let org = if active {
+        daemon.orgintel.get(company).await.map(Some)
+    } else {
+        daemon.orgintel.open_archived(company).await
+    };
+    let work = match org {
+        Ok(Some(org)) => {
+            let snapshot = org.work_graph_snapshot().await;
+            if !active {
+                org.close().await;
             }
-        },
+            match snapshot {
+                Ok(snapshot) => serde_json::to_string_pretty(&snapshot).ok(),
+                Err(error) => {
+                    tracing::warn!(company, %error, "export: work graph unreadable");
+                    None
+                }
+            }
+        }
+        Ok(None) => None,
         Err(error) => {
             tracing::warn!(company, %error, "export: OrgIntel unreachable");
             None
@@ -255,30 +269,31 @@ fn deletable(root: &Path, company: &str, confirm: &str) -> Result<runtime::Compa
     Ok(config)
 }
 
+/// The company's own Vault secrets, by binding name, one entry per secret.
+/// References outside the company's folder are shared and stay.
+fn own_secrets(company: &str, config: &runtime::CompanyConfig) -> Vec<(String, String)> {
+    let prefix = format!("infisical:/companies/{company}/");
+    let mut secrets = config
+        .credentials
+        .iter()
+        .filter(|(_, reference)| reference.starts_with(&prefix))
+        .map(|(name, reference)| (name.clone(), reference.clone()))
+        .collect::<Vec<_>>();
+    secrets.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+    secrets.dedup_by(|a, b| a.1 == b.1);
+    secrets
+}
+
 /// Permanently delete an archived company. `confirm` must be its name exactly.
 pub async fn delete(daemon: &Daemon, company: &str, confirm: &str, by: &str) -> Result<String> {
     let config = deletable(&daemon.root, company, confirm)?;
-    // The company's own Vault secrets go first: once the config is gone nothing names them.
-    let prefix = format!("infisical:/companies/{company}/");
-    let mut references = config
-        .credentials
-        .values()
-        .filter(|reference| reference.starts_with(&prefix))
-        .cloned()
-        .collect::<Vec<_>>();
-    references.sort();
-    references.dedup();
-    for reference in &references {
-        if !crate::credential::delete_reference(reference).await {
-            tracing::warn!(company, %reference, "delete: a Vault secret could not be removed");
-        }
-    }
-    let org = daemon.orgintel.get(company).await?;
-    let message = runtime::destroy(
+    // An archived company has no active config, so `get` would refuse it.
+    let org = daemon.orgintel.open_archived(company).await?;
+    let mut message = runtime::destroy(
         &daemon.root,
         &daemon.orgintel.database_url,
         company,
-        &org,
+        org.as_ref(),
         &daemon.spend,
     )
     .await?;
@@ -297,6 +312,23 @@ pub async fn delete(daemon: &Daemon, company: &str, confirm: &str, by: &str) -> 
         .join(format!("{company}.toml"));
     std::fs::remove_file(&archived)
         .with_context(|| format!("remove config {}", archived.display()))?;
+    // The Vault secrets go once the company is gone: a failed teardown above
+    // leaves a company that can be retried with its keys intact. Nothing names
+    // them after this, so a secret the Vault keeps is recorded, not retried.
+    let mut kept = Vec::new();
+    for (name, reference) in own_secrets(company, &config) {
+        if !crate::credential::delete_reference(&reference).await {
+            tracing::warn!(company, %reference, "delete: a Vault secret could not be removed");
+            kept.push(name);
+        }
+    }
+    if !kept.is_empty() {
+        let them = if kept.len() == 1 { "it" } else { "them" };
+        message.push_str(&format!(
+            "; the Vault kept {}, remove {them} there",
+            kept.join(", ")
+        ));
+    }
     if runtime::is_test_company(company) {
         daemon.authority.delete_test_company(company).await?;
     } else {
@@ -338,6 +370,168 @@ mod tests {
         assert!(deletable(&root, "acme_shop", &name).is_ok());
         assert!(deletable(&root, "other", &name).is_err());
         assert!(!was_deleted(&root, "acme_shop"));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn only_the_companys_own_vault_secrets_are_removed_once_each() {
+        let config: runtime::CompanyConfig = serde_json::from_value(serde_json::json!({
+            "name": "aris",
+            "credentials": {
+                "RESEND_API_KEY": "infisical:/companies/aris/RESEND_API_KEY",
+                "MAIL_KEY": "infisical:/companies/aris/RESEND_API_KEY",
+                "OPENAI_API_KEY": "infisical:/shared/OPENAI_API_KEY",
+                "NEIGHBOUR": "infisical:/companies/arista/KEY",
+                "LOCAL": "env:SOME_KEY"
+            }
+        }))
+        .unwrap();
+        assert_eq!(
+            own_secrets("aris", &config),
+            vec![(
+                "MAIL_KEY".to_string(),
+                "infisical:/companies/aris/RESEND_API_KEY".to_string()
+            )]
+        );
+    }
+
+    #[tokio::test]
+    async fn an_archived_cell_is_opened_without_provisioning_and_an_active_one_is_refused() {
+        let root = std::env::temp_dir().join(format!("restless-archived-{}", uuid::Uuid::new_v4()));
+        let registry = crate::OrgIntelRegistry {
+            // Never dialled: every case below is settled before a connection.
+            database_url: "postgres://nobody@127.0.0.1:1/none_test".into(),
+            root: root.clone(),
+            handles: Default::default(),
+        };
+        let config: runtime::CompanyConfig =
+            serde_json::from_value(serde_json::json!({"name": "acme_shop"})).unwrap();
+        std::fs::create_dir_all(root.join("companies")).unwrap();
+        assert!(registry.open_archived("acme_shop").await.is_err());
+        runtime::CompanyConfig::save(&root, &config).unwrap();
+        assert!(registry.open_archived("acme_shop").await.is_err());
+        std::fs::create_dir_all(root.join("archived-companies")).unwrap();
+        std::fs::rename(
+            root.join("companies/acme_shop.toml"),
+            root.join("archived-companies/acme_shop.toml"),
+        )
+        .unwrap();
+        // `get` refuses it, which is why delete used to fail.
+        assert!(registry.get("acme_shop").await.is_err());
+        // Archived before its first start: nothing to open, and nothing is made.
+        assert!(registry.open_archived("acme_shop").await.unwrap().is_none());
+        assert!(!root.join("cells/acme_shop").exists());
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// The whole delete of an archived company, with and without a cell. CI's
+    /// Rust check has no Docker, so this runs by hand:
+    /// `RESTLESS_HOME=$(mktemp -d) RESTLESS_TEST_DATABASE_URL=postgres://…/x_test
+    ///  scripts/restless-cargo test -p restless-engine archived_company_is_deleted -- --ignored`
+    #[tokio::test]
+    #[ignore = "requires local Docker and RESTLESS_TEST_DATABASE_URL"]
+    async fn an_archived_company_is_deleted_and_its_vault_secrets_go_last() {
+        use sqlx::Connection as _;
+        let database_url = std::env::var("RESTLESS_TEST_DATABASE_URL")
+            .expect("RESTLESS_TEST_DATABASE_URL names a disposable database");
+        assert!(
+            url::Url::parse(&database_url)
+                .unwrap()
+                .path()
+                .ends_with("_test"),
+            "the delete scenario requires a disposable test database"
+        );
+        let nonce = uuid::Uuid::new_v4().simple().to_string();
+        let root = std::env::temp_dir().join(format!("restless-delete-{nonce}"));
+        std::fs::create_dir_all(root.join("companies")).unwrap();
+        let authority = crate::authority::AuthorityStore::connect(&database_url)
+            .await
+            .unwrap();
+        let daemon = Daemon {
+            root: root.clone(),
+            capabilities: crate::capability::CapabilityIssuer::open(&root).unwrap(),
+            spend: crate::spend::SpendLedger::open(&root).unwrap(),
+            publication: crate::publication::PublicationManager::new(&root, authority.clone())
+                .unwrap(),
+            launch: crate::launch::LaunchBroker::new(&root).unwrap(),
+            authority,
+            orgintel: crate::OrgIntelRegistry {
+                database_url: database_url.clone(),
+                root: root.clone(),
+                handles: Default::default(),
+            },
+            staff: crate::staff::StaffRegistry::default(),
+            activities: crate::activity::AgentActivityStreams::default(),
+            cell_wakes: crate::cell_wake::CellWakeHub::default(),
+            runtime_bridges: crate::runtime_bridge::RuntimeBridgeRegistry::default(),
+            lifecycle: restless_contracts::appliance::LifecycleGate::default(),
+            in_flight: std::sync::Arc::new(std::sync::Mutex::new(
+                crate::schedule::WakeClaims::default(),
+            )),
+            schedule_wake: std::sync::Arc::new(tokio::sync::Notify::new()),
+        };
+        let archive = |company: &str| {
+            std::fs::create_dir_all(root.join("archived-companies")).unwrap();
+            std::fs::rename(
+                root.join("companies").join(format!("{company}.toml")),
+                root.join("archived-companies")
+                    .join(format!("{company}.toml")),
+            )
+            .unwrap();
+        };
+        let cell_exists = |company: String| {
+            let database_url = database_url.clone();
+            async move {
+                let mut admin = sqlx::PgConnection::connect(&database_url).await.unwrap();
+                let exists: bool = sqlx::query_scalar(
+                    "SELECT EXISTS(SELECT 1 FROM pg_database WHERE datname LIKE $1)",
+                )
+                .bind(format!("%{company}"))
+                .fetch_one(&mut admin)
+                .await
+                .unwrap();
+                exists
+            }
+        };
+        // Used, then archived: its cell holds the company's work.
+        let used = format!("used_{}_test", &nonce[..10]);
+        let config: runtime::CompanyConfig = serde_json::from_value(serde_json::json!({
+            "name": used,
+            "credentials": { "MAIL_KEY": format!("infisical:/companies/{used}/MAIL_KEY") }
+        }))
+        .unwrap();
+        runtime::CompanyConfig::save(&root, &config).unwrap();
+        let org = daemon.orgintel.get(&used).await.unwrap();
+        crate::ensure_standing_actors(&org, None).await.unwrap();
+        assert!(cell_exists(used.clone()).await);
+        archive(&used);
+        assert!(daemon.orgintel.get(&used).await.is_err());
+        let message = delete(&daemon, &used, &confirmation_name(&config), "owner")
+            .await
+            .unwrap();
+        assert!(message.contains("cell"), "{message}");
+        // No Vault is configured here, so the secret is reported after the teardown.
+        assert!(message.contains("the Vault kept MAIL_KEY"), "{message}");
+        assert!(was_deleted(&root, &used));
+        assert!(!root
+            .join(format!("archived-companies/{used}.toml"))
+            .exists());
+        assert!(!root.join("cells").join(&used).exists());
+        assert!(!cell_exists(used.clone()).await);
+
+        // Archived before its first start: no cell, and delete still works.
+        let fresh = format!("fresh_{}_test", &nonce[10..20]);
+        let config: runtime::CompanyConfig =
+            serde_json::from_value(serde_json::json!({ "name": fresh })).unwrap();
+        runtime::CompanyConfig::save(&root, &config).unwrap();
+        archive(&fresh);
+        delete(&daemon, &fresh, &confirmation_name(&config), "owner")
+            .await
+            .unwrap();
+        assert!(was_deleted(&root, &fresh));
+        assert!(!root.join("cells").join(&fresh).exists());
+        assert!(!cell_exists(fresh.clone()).await);
+
         std::fs::remove_dir_all(&root).ok();
     }
 }

@@ -411,7 +411,7 @@ pub async fn run(daemon: &Daemon) -> Result<Value> {
             &daemon.root,
             &daemon.orgintel.database_url,
             &company,
-            &org,
+            Some(&org),
             &daemon.spend,
         )
         .await?;
