@@ -87,6 +87,30 @@ impl OrgIntelRegistry {
         Ok(handle)
     }
 
+    /// An archived company's existing cell, opened so it can be exported or
+    /// deleted. `get` refuses an archived company, and must: a stray request
+    /// should not bring one back. This never provisions and never caches, and
+    /// a company archived before it ever had a cell returns `None`.
+    pub async fn open_archived(&self, company: &str) -> Result<Option<OrgIntel>> {
+        let active = self.root.join("companies").join(format!("{company}.toml"));
+        let archived = self
+            .root
+            .join("archived-companies")
+            .join(format!("{company}.toml"));
+        if active.is_file() || !archived.is_file() {
+            anyhow::bail!(
+                "company {company:?} is not archived; refusing to open its OrgIntel cell"
+            );
+        }
+        let Some(cell_url) = cell::recorded_database_url(&self.root, company) else {
+            return Ok(None);
+        };
+        OrgIntel::ensure(&cell_url, company)
+            .await
+            .map(Some)
+            .with_context(|| format!("open archived cell OrgIntel for {company}"))
+    }
+
     /// Drop a cached handle after its schema is destroyed (S04-T1). `get`
     /// already re-ensures a handle whose schema vanished, so this is an
     /// optimisation rather than a correctness fix — but leaving a handle to a

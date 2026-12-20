@@ -5978,19 +5978,24 @@ async fn down_running_locked(company: &str) -> Result<()> {
 /// headroom against a nominal $15 ceiling — three "identical" runs that were
 /// not comparable, and nobody could see it. Destroying three of four states is
 /// how you get a clean-looking run with a hidden variable in it.
+///
+/// `org` is `None` only for a company that has no cell, such as one archived
+/// before its first start: there is no Documents service or pool to close.
 pub async fn destroy(
     root: &Path,
     database_url: &str,
     company: &str,
-    org: &restless_orgintel::OrgIntel,
+    org: Option<&restless_orgintel::OrgIntel>,
     spend: &crate::spend::SpendLedger,
 ) -> Result<String> {
     let _start = company_start_guard(company).await;
     let mut removed = Vec::new();
     clear_sleeping(company);
-    crate::local_documents::remove(root, org)
-        .await
-        .context("remove local Documents service before dropping its cell")?;
+    if let Some(org) = org {
+        crate::local_documents::remove(root, org)
+            .await
+            .context("remove local Documents service before dropping its cell")?;
+    }
 
     remove_computer(company).await;
     if status(company).await? != ContainerStatus::Absent {
@@ -6076,24 +6081,27 @@ pub async fn destroy(
         removed.push("local tool data");
     }
 
-    // A cell is a database and role, not only a schema. Closing the shared
-    // pool first makes `down --destroy` a real clean-room reset rather than a
-    // success message over a hidden database that survives into the next run.
-    org.close().await;
-    crate::cell::destroy_database(root, database_url, company)
-        .await
-        .context("drop OrgIntel cell database, role and credential")?;
-    removed.push("cell");
-
-    // The spool is ONE shared file, not one per company (`spend.jsonl`), so
-    // this cannot be a file deletion — an earlier version of this function
-    // removed `spend/<company>.jsonl`, a path that has never existed, and so
-    // silently left every destroyed company's spend accounted. That is the
-    // sprint-02 defect verbatim.
+    // An earlier version of this function removed `spend/<company>.jsonl`, a
+    // path that has never existed, and so silently left every destroyed
+    // company's spend accounted. That is the sprint-02 defect verbatim.
+    // `forget` also takes the company's lines out of a legacy shared spool.
+    // It runs before the cell goes: the ledger lives in the cell's folder, and
+    // opening it afterwards would leave that folder behind.
     spend
         .forget(company)
         .context("clearing the destroyed company's spend")?;
     removed.push("spend");
+
+    // A cell is a database and role, not only a schema. Closing the shared
+    // pool first makes `down --destroy` a real clean-room reset rather than a
+    // success message over a hidden database that survives into the next run.
+    if let Some(org) = org {
+        org.close().await;
+    }
+    crate::cell::destroy_database(root, database_url, company)
+        .await
+        .context("drop OrgIntel cell database, role and credential")?;
+    removed.push("cell");
 
     remove_company_logos(root, company, None).context("remove the company logo")?;
 
